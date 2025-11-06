@@ -6,8 +6,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/joho/godotenv"
 )
 
 type ApiConfig struct {
@@ -24,11 +22,6 @@ type ApiConfig struct {
 }
 
 func LoadApi() *ApiConfig {
-	// Load .env file if it exists
-	if err := godotenv.Load(); err != nil {
-		log.Println("No .env file found, using environment variables")
-	}
-
 	config := &ApiConfig{
 		Environment:      getEnv("ENVIRONMENT", "development"),
 		Host:             getEnv("HOST", "localhost"),
