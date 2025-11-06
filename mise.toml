@@ -1,4 +1,4 @@
 [tools]
 bun = "1.2.23"
-opencode = "0.15.13"
+opencode = "0.15.31"
 uv = "0.9.5"
