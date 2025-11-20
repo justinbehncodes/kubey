@@ -59,34 +59,36 @@ func GetClusters() ([]models.KubeCluster, error) {
 		go func(name string) {
 			log.Printf("Processing context: %s", name)
 			cluster, err := clusterManager.GetClusterDataLightweight(name)
+			if err != nil {
+				log.Printf("GetClusterDataLightweight returned error for %s: %v", name, err)
+			} else if cluster != nil {
+				log.Printf("GetClusterDataLightweight returned cluster for %s: ready=%v, phase=%s", name, cluster.Status.Ready, cluster.Status.Phase)
+			}
 			results <- result{cluster: cluster, err: err, name: name}
 		}(contextName)
 	}
 
 	// Collect results from all goroutines
 	var clusters []models.KubeCluster
+	var skippedCount int
 	for i := 0; i < len(contextNames); i++ {
 		res := <-results
 		if res.err != nil {
-			// If connection fails, create an offline cluster entry
-			log.Printf("Failed to get cluster data for context %s: %v", res.name, res.err)
-			clusters = append(clusters, models.KubeCluster{
-				ID:      fmt.Sprintf("context-%s", res.name),
-				Name:    res.name,
-				Version: "unknown",
-				Status: models.ResourceStatus{
-					Phase:       "Offline",
-					Ready:       false,
-					Reason:      "Connection failed",
-					Message:     res.err.Error(),
-					LastUpdated: time.Now(),
-				},
-			})
-		} else {
-			clusters = append(clusters, *res.cluster)
+			// This should not happen since GetClusterDataLightweight now handles offline clusters
+			log.Printf("❌ SKIPPING cluster %s due to error: %v", res.name, res.err)
+			skippedCount++
+			continue
 		}
+		if res.cluster == nil {
+			log.Printf("❌ SKIPPING cluster %s due to nil cluster object", res.name)
+			skippedCount++
+			continue
+		}
+		log.Printf("✅ Including cluster %s (ready=%v)", res.name, res.cluster.Status.Ready)
+		clusters = append(clusters, *res.cluster)
 	}
 
+	log.Printf("GetClusters returning %d clusters (skipped %d out of %d total contexts)", len(clusters), skippedCount, len(contextNames))
 	return clusters, nil
 }
 
