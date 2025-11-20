@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom'
 import { ComparisonAction } from '@/components/ui'
 
 interface ComparisonBannerProps {
@@ -5,8 +6,17 @@ interface ComparisonBannerProps {
 }
 
 export default function ComparisonBanner({ selectedItems }: ComparisonBannerProps) {
+  const navigate = useNavigate()
+
   if (selectedItems.length <= 1) {
     return null
+  }
+
+  const handleCompare = () => {
+    // Navigate to compare page with selected clusters as URL params
+    const params = new URLSearchParams()
+    selectedItems.forEach(id => params.append('cluster', id))
+    navigate(`/compare?${params.toString()}`)
   }
 
   return (
@@ -16,10 +26,10 @@ export default function ComparisonBanner({ selectedItems }: ComparisonBannerProp
           Ready to Compare
         </h3>
         <p className="text-sm text-muted-foreground">
-          You have selected {selectedItems.length} items. Comparison functionality will be added in future updates.
+          You have selected {selectedItems.length} cluster{selectedItems.length > 1 ? 's' : ''}. Click Compare to view deployment differences.
         </p>
       </div>
-      <ComparisonAction />
+      <ComparisonAction onClick={handleCompare} />
     </div>
   )
 }

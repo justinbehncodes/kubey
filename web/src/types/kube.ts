@@ -157,3 +157,47 @@ export interface KubeCluster {
   summary: ClusterSummary
   createdAt?: string // ISO string
 }
+
+// ============================================================================
+// Multi-Cluster Comparison Types
+// ============================================================================
+
+export interface ContainerInfo {
+  name: string
+  image: string // Full image with registry and tag (e.g., "registry.app.com/frontend:v1.2.3")
+}
+
+export interface ContainerInstance {
+  cluster: string
+  namespace: string
+  image: string
+}
+
+export interface ContainerComparison {
+  name: string
+  instances: ContainerInstance[]
+  has_differences: boolean
+}
+
+export interface DeploymentInstance {
+  namespace: string
+  labels: Record<string, string>
+  annotations: Record<string, string>
+}
+
+export interface WorkloadComparison {
+  workload_id: string // Deployment name
+  deployments: Record<string, DeploymentInstance> // key: cluster name
+  containers: ContainerComparison[]
+}
+
+export interface ComparisonMetadata {
+  clusters_compared: string[]
+  cached_at: Record<string, string | null> // cluster -> ISO timestamp or null if failed
+  errors?: Record<string, string> // cluster -> error message
+}
+
+export interface ComparisonResponse {
+  comparisons: WorkloadComparison[]
+  metadata: ComparisonMetadata
+}

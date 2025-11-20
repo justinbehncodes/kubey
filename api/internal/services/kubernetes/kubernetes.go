@@ -12,73 +12,38 @@ import (
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
-	"k8s.io/client-go/rest"
-	"k8s.io/client-go/tools/clientcmd"
 )
 
-var clientset *kubernetes.Clientset
-var kubeconfigPath string
+// Global ClusterManager instance
+var clusterManager *ClusterManager
 
-// InitClient initializes the Kubernetes client
+// InitClient initializes the Kubernetes ClusterManager for multi-cluster support
 func InitClient(kubeconfig string) error {
-	// Store kubeconfig path for multi-context support
-	if kubeconfig == "" {
-		kubeconfigPath = clientcmd.RecommendedHomeFile
-	} else {
-		kubeconfigPath = kubeconfig
-	}
-
-	// Try to build a config to verify kubeconfig is valid
-	var config *rest.Config
 	var err error
-
-	if kubeconfig == "" {
-		// Use in-cluster config if no kubeconfig specified
-		config, err = rest.InClusterConfig()
-		if err != nil {
-			// Fall back to default kubeconfig
-			config, err = clientcmd.BuildConfigFromFlags("", kubeconfigPath)
-			if err != nil {
-				return fmt.Errorf("failed to build kubeconfig: %v", err)
-			}
-		}
-	} else {
-		config, err = clientcmd.BuildConfigFromFlags("", kubeconfig)
-		if err != nil {
-			return fmt.Errorf("failed to build kubeconfig from %s: %v", kubeconfig, err)
-		}
-	}
-
-	// Create a clientset for the current context to verify connectivity
-	clientset, err = kubernetes.NewForConfig(config)
+	clusterManager, err = InitClusterManager(kubeconfig)
 	if err != nil {
-		return fmt.Errorf("failed to create clientset: %v", err)
+		return fmt.Errorf("failed to initialize cluster manager: %v", err)
 	}
 
-	log.Println("Successfully connected to Kubernetes cluster")
+	log.Printf("Kubernetes ClusterManager initialized with %d clusters", len(clusterManager.ListClusters()))
 	return nil
+}
+
+// GetClusterManager returns the global ClusterManager instance
+func GetClusterManager() *ClusterManager {
+	return clusterManager
 }
 
 // GetClusters returns all clusters from all contexts in the kubeconfig (loaded in parallel)
 func GetClusters() ([]models.KubeCluster, error) {
-	if kubeconfigPath == "" {
+	if clusterManager == nil {
 		return nil, fmt.Errorf("kubernetes client not initialized")
 	}
 
-	// Load the kubeconfig file
-	config, err := clientcmd.LoadFromFile(kubeconfigPath)
-	if err != nil {
-		return nil, fmt.Errorf("failed to load kubeconfig: %v", err)
-	}
-
-	// Collect context names
-	var contextNames []string
-	for contextName := range config.Contexts {
-		contextNames = append(contextNames, contextName)
-	}
+	contextNames := clusterManager.ListClusters()
 
 	if len(contextNames) == 0 {
-		return nil, fmt.Errorf("no contexts found in kubeconfig")
+		return nil, fmt.Errorf("no clusters available in cluster manager")
 	}
 
 	// Process all contexts in parallel using goroutines
@@ -93,7 +58,7 @@ func GetClusters() ([]models.KubeCluster, error) {
 	for _, contextName := range contextNames {
 		go func(name string) {
 			log.Printf("Processing context: %s", name)
-			cluster, err := getClusterDataForContext(name)
+			cluster, err := clusterManager.GetClusterDataLightweight(name)
 			results <- result{cluster: cluster, err: err, name: name}
 		}(contextName)
 	}
@@ -104,7 +69,7 @@ func GetClusters() ([]models.KubeCluster, error) {
 		res := <-results
 		if res.err != nil {
 			// If connection fails, create an offline cluster entry
-			log.Printf("Failed to connect to context %s: %v", res.name, res.err)
+			log.Printf("Failed to get cluster data for context %s: %v", res.name, res.err)
 			clusters = append(clusters, models.KubeCluster{
 				ID:      fmt.Sprintf("context-%s", res.name),
 				Name:    res.name,
@@ -143,8 +108,13 @@ func GetCluster(clusterID string) (*models.KubeCluster, error) {
 
 // GetClusterNodes returns nodes for a specific cluster
 func GetClusterNodes(clusterID string) ([]models.KubeNode, error) {
-	if clientset == nil {
+	if clusterManager == nil {
 		return nil, fmt.Errorf("kubernetes client not initialized")
+	}
+
+	clientset, err := clusterManager.GetClient(clusterID)
+	if err != nil {
+		return nil, err
 	}
 
 	nodes, err := clientset.CoreV1().Nodes().List(context.TODO(), metav1.ListOptions{})
@@ -176,8 +146,13 @@ func GetClusterNodes(clusterID string) ([]models.KubeNode, error) {
 
 // GetClusterPods returns pods for a specific cluster
 func GetClusterPods(clusterID string) ([]models.KubePod, error) {
-	if clientset == nil {
+	if clusterManager == nil {
 		return nil, fmt.Errorf("kubernetes client not initialized")
+	}
+
+	clientset, err := clusterManager.GetClient(clusterID)
+	if err != nil {
+		return nil, err
 	}
 
 	pods, err := clientset.CoreV1().Pods("").List(context.TODO(), metav1.ListOptions{})
@@ -228,8 +203,13 @@ func GetClusterPods(clusterID string) ([]models.KubePod, error) {
 
 // GetClusterServices returns services for a specific cluster
 func GetClusterServices(clusterID string) ([]models.KubeService, error) {
-	if clientset == nil {
+	if clusterManager == nil {
 		return nil, fmt.Errorf("kubernetes client not initialized")
+	}
+
+	clientset, err := clusterManager.GetClient(clusterID)
+	if err != nil {
+		return nil, err
 	}
 
 	services, err := clientset.CoreV1().Services("").List(context.TODO(), metav1.ListOptions{})
@@ -281,8 +261,13 @@ func GetClusterServices(clusterID string) ([]models.KubeService, error) {
 
 // GetClusterDeployments returns deployments for a specific cluster
 func GetClusterDeployments(clusterID string) ([]models.KubeDeployment, error) {
-	if clientset == nil {
+	if clusterManager == nil {
 		return nil, fmt.Errorf("kubernetes client not initialized")
+	}
+
+	clientset, err := clusterManager.GetClient(clusterID)
+	if err != nil {
+		return nil, err
 	}
 
 	deployments, err := clientset.AppsV1().Deployments("").List(context.TODO(), metav1.ListOptions{})
@@ -313,11 +298,17 @@ func GetClusterDeployments(clusterID string) ([]models.KubeDeployment, error) {
 	return kubeDeployments, nil
 }
 
-// GetClusterNamespaces returns namespaces for a specific cluster (uses default clientset)
+// GetClusterNamespaces returns namespaces for a specific cluster
 func GetClusterNamespaces(clusterID string) ([]models.KubeNamespace, error) {
-	if clientset == nil {
+	if clusterManager == nil {
 		return nil, fmt.Errorf("kubernetes client not initialized")
 	}
+
+	clientset, err := clusterManager.GetClient(clusterID)
+	if err != nil {
+		return nil, err
+	}
+
 	return getClusterNamespaces(clientset)
 }
 
@@ -419,27 +410,6 @@ func getClusterNamespaces(cs *kubernetes.Clientset) ([]models.KubeNamespace, err
 	return kubeNamespaces, nil
 }
 
-// getClusterDataForContext creates a clientset for the given context and retrieves lightweight cluster data
-func getClusterDataForContext(contextName string) (*models.KubeCluster, error) {
-	// Build config for this specific context
-	config, err := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(
-		&clientcmd.ClientConfigLoadingRules{ExplicitPath: kubeconfigPath},
-		&clientcmd.ConfigOverrides{CurrentContext: contextName},
-	).ClientConfig()
-	if err != nil {
-		return nil, fmt.Errorf("failed to build config for context %s: %v", contextName, err)
-	}
-
-	// Create a clientset for this context with a short timeout
-	config.Timeout = 5 * time.Second
-	contextClientset, err := kubernetes.NewForConfig(config)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create clientset for context %s: %v", contextName, err)
-	}
-
-	// Get lightweight cluster data (no detailed resources)
-	return getClusterDataLightweight(contextName, contextClientset)
-}
 
 // getClusterDataLightweight returns minimal cluster info without loading all resources
 func getClusterDataLightweight(contextName string, cs *kubernetes.Clientset) (*models.KubeCluster, error) {

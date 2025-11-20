@@ -1,0 +1,249 @@
+package kubernetes
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	"kubey/api/internal/models"
+	"kubey/api/internal/services/comparison"
+
+	appsv1 "k8s.io/api/apps/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
+	"k8s.io/client-go/tools/clientcmd"
+)
+
+// ClusterManager manages connections to multiple Kubernetes clusters
+type ClusterManager struct {
+	clients        map[string]*kubernetes.Clientset // key: context name
+	configs        map[string]*rest.Config          // key: context name
+	kubeconfigPath string
+	defaultCluster string // First successfully connected cluster
+}
+
+// InitClusterManager initializes a ClusterManager by loading all contexts from kubeconfig
+func InitClusterManager(kubeconfig string) (*ClusterManager, error) {
+	cm := &ClusterManager{
+		clients: make(map[string]*kubernetes.Clientset),
+		configs: make(map[string]*rest.Config),
+	}
+
+	// Determine kubeconfig path
+	if kubeconfig == "" {
+		cm.kubeconfigPath = clientcmd.RecommendedHomeFile
+	} else {
+		cm.kubeconfigPath = kubeconfig
+	}
+
+	// Try in-cluster config first (for when running inside K8s)
+	if kubeconfig == "" {
+		inClusterConfig, err := rest.InClusterConfig()
+		if err == nil {
+			// Running inside a Kubernetes cluster
+			clientset, err := kubernetes.NewForConfig(inClusterConfig)
+			if err == nil {
+				cm.clients["in-cluster"] = clientset
+				cm.configs["in-cluster"] = inClusterConfig
+				cm.defaultCluster = "in-cluster"
+				log.Println("✓ Successfully connected to in-cluster Kubernetes")
+				return cm, nil
+			}
+		}
+	}
+
+	// Load kubeconfig file
+	config, err := clientcmd.LoadFromFile(cm.kubeconfigPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load kubeconfig from %s: %v", cm.kubeconfigPath, err)
+	}
+
+	if len(config.Contexts) == 0 {
+		return nil, fmt.Errorf("no contexts found in kubeconfig")
+	}
+
+	// Collect context names
+	var contextNames []string
+	for contextName := range config.Contexts {
+		contextNames = append(contextNames, contextName)
+	}
+
+	log.Printf("Found %d contexts in kubeconfig: %v", len(contextNames), contextNames)
+
+	// Create clientsets for each context
+	successCount := 0
+	for _, contextName := range contextNames {
+		// Build config for this specific context
+		contextConfig, err := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(
+			&clientcmd.ClientConfigLoadingRules{ExplicitPath: cm.kubeconfigPath},
+			&clientcmd.ConfigOverrides{CurrentContext: contextName},
+		).ClientConfig()
+
+		if err != nil {
+			log.Printf("✗ Failed to build config for context '%s': %v", contextName, err)
+			continue
+		}
+
+		// Create clientset with a reasonable timeout
+		contextConfig.Timeout = 5 * time.Second
+		clientset, err := kubernetes.NewForConfig(contextConfig)
+		if err != nil {
+			log.Printf("✗ Failed to create clientset for context '%s': %v", contextName, err)
+			continue
+		}
+
+		// Test connectivity with a quick server version check (no context support in Discovery API)
+		_, err = clientset.Discovery().ServerVersion()
+
+		if err != nil {
+			log.Printf("✗ Failed to connect to context '%s': %v", contextName, err)
+			continue
+		}
+
+		// Successfully connected
+		cm.clients[contextName] = clientset
+		cm.configs[contextName] = contextConfig
+		successCount++
+
+		// Set first successful cluster as default
+		if cm.defaultCluster == "" {
+			cm.defaultCluster = contextName
+		}
+
+		log.Printf("✓ Successfully connected to context '%s'", contextName)
+	}
+
+	if successCount == 0 {
+		return nil, fmt.Errorf("failed to connect to any cluster contexts (tried %d contexts)", len(contextNames))
+	}
+
+	log.Printf("ClusterManager initialized with %d/%d successful connections (default: %s)",
+		successCount, len(contextNames), cm.defaultCluster)
+
+	return cm, nil
+}
+
+// GetClient returns the clientset for a specific cluster
+// Returns error if cluster ID doesn't exist
+func (cm *ClusterManager) GetClient(clusterID string) (*kubernetes.Clientset, error) {
+	// Handle legacy cluster ID format: "context-{contextName}"
+	contextName := clusterID
+	if len(clusterID) > 8 && clusterID[:8] == "context-" {
+		contextName = clusterID[8:]
+	}
+
+	clientset, exists := cm.clients[contextName]
+	if !exists {
+		return nil, fmt.Errorf("cluster '%s' not found (available: %v)", clusterID, cm.ListClusters())
+	}
+
+	return clientset, nil
+}
+
+// GetDefaultClient returns the clientset for the default cluster (first successfully connected)
+func (cm *ClusterManager) GetDefaultClient() (*kubernetes.Clientset, error) {
+	if cm.defaultCluster == "" {
+		return nil, fmt.Errorf("no default cluster available")
+	}
+	return cm.GetClient(cm.defaultCluster)
+}
+
+// ListClusters returns a list of all available cluster context names
+func (cm *ClusterManager) ListClusters() []string {
+	var clusters []string
+	for contextName := range cm.clients {
+		clusters = append(clusters, contextName)
+	}
+	return clusters
+}
+
+// GetKubeconfigPath returns the path to the kubeconfig file being used
+func (cm *ClusterManager) GetKubeconfigPath() string {
+	return cm.kubeconfigPath
+}
+
+// FetchDeployments retrieves deployments from a specific cluster and transforms them
+// into the lightweight CachedDeployment format for comparison purposes
+func (cm *ClusterManager) FetchDeployments(
+	ctx context.Context,
+	clusterID string,
+	excludeNamespaces []string,
+) ([]comparison.CachedDeployment, error) {
+	clientset, err := cm.GetClient(clusterID)
+	if err != nil {
+		return nil, err
+	}
+
+	// List all deployments across all namespaces
+	deploymentList, err := clientset.AppsV1().Deployments("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list deployments: %v", err)
+	}
+
+	// Build exclusion map for faster lookups
+	excludeMap := make(map[string]bool)
+	for _, ns := range excludeNamespaces {
+		excludeMap[ns] = true
+	}
+
+	var cachedDeployments []comparison.CachedDeployment
+	for _, deployment := range deploymentList.Items {
+		// Skip excluded namespaces
+		if excludeMap[deployment.Namespace] {
+			continue
+		}
+
+		cachedDeploy := comparison.CachedDeployment{
+			Name:        deployment.Name,
+			Namespace:   deployment.Namespace,
+			Labels:      deployment.Labels,
+			Annotations: deployment.Annotations,
+			Containers:  extractContainerInfo(&deployment),
+		}
+
+		cachedDeployments = append(cachedDeployments, cachedDeploy)
+	}
+
+	log.Printf("[FetchDeployments] Retrieved %d deployments from cluster '%s' (filtered from %d total)",
+		len(cachedDeployments), clusterID, len(deploymentList.Items))
+
+	return cachedDeployments, nil
+}
+
+// extractContainerInfo extracts container name and image from a deployment's pod template spec
+func extractContainerInfo(deployment *appsv1.Deployment) []comparison.ContainerInfo {
+	var containers []comparison.ContainerInfo
+
+	for _, container := range deployment.Spec.Template.Spec.Containers {
+		containers = append(containers, comparison.ContainerInfo{
+			Name:  container.Name,
+			Image: container.Image,
+		})
+	}
+
+	return containers
+}
+
+// GetClusterData creates a full cluster representation for a specific context
+// This is used by the GetCluster endpoint
+func (cm *ClusterManager) GetClusterData(contextName string) (*models.KubeCluster, error) {
+	clientset, err := cm.GetClient(contextName)
+	if err != nil {
+		return nil, err
+	}
+
+	return getClusterData(contextName, clientset)
+}
+
+// GetClusterDataLightweight returns minimal cluster info for a specific context
+// This is used by the GetClusters endpoint for listing multiple clusters
+func (cm *ClusterManager) GetClusterDataLightweight(contextName string) (*models.KubeCluster, error) {
+	clientset, err := cm.GetClient(contextName)
+	if err != nil {
+		return nil, err
+	}
+
+	return getClusterDataLightweight(contextName, clientset)
+}
