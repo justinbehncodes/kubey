@@ -18,8 +18,10 @@ import (
 
 // ClusterManager manages connections to multiple Kubernetes clusters
 type ClusterManager struct {
-	clients        map[string]*kubernetes.Clientset // key: context name
-	configs        map[string]*rest.Config          // key: context name
+	clients        map[string]*kubernetes.Clientset // key: context name (only successfully connected)
+	configs        map[string]*rest.Config          // key: context name (only successfully connected)
+	allContexts    []string                         // all contexts from kubeconfig (including failed ones)
+	failedContexts map[string]error                 // contexts that failed to connect with their errors
 	kubeconfigPath string
 	defaultCluster string // First successfully connected cluster
 }
@@ -27,8 +29,10 @@ type ClusterManager struct {
 // InitClusterManager initializes a ClusterManager by loading all contexts from kubeconfig
 func InitClusterManager(kubeconfig string) (*ClusterManager, error) {
 	cm := &ClusterManager{
-		clients: make(map[string]*kubernetes.Clientset),
-		configs: make(map[string]*rest.Config),
+		clients:        make(map[string]*kubernetes.Clientset),
+		configs:        make(map[string]*rest.Config),
+		allContexts:    []string{},
+		failedContexts: make(map[string]error),
 	}
 
 	// Determine kubeconfig path
@@ -70,6 +74,9 @@ func InitClusterManager(kubeconfig string) (*ClusterManager, error) {
 		contextNames = append(contextNames, contextName)
 	}
 
+	// Store all contexts (including ones that may fail to connect)
+	cm.allContexts = contextNames
+
 	log.Printf("Found %d contexts in kubeconfig: %v", len(contextNames), contextNames)
 
 	// Create clientsets for each context
@@ -83,6 +90,7 @@ func InitClusterManager(kubeconfig string) (*ClusterManager, error) {
 
 		if err != nil {
 			log.Printf("✗ Failed to build config for context '%s': %v", contextName, err)
+			cm.failedContexts[contextName] = fmt.Errorf("failed to build config: %v", err)
 			continue
 		}
 
@@ -91,6 +99,7 @@ func InitClusterManager(kubeconfig string) (*ClusterManager, error) {
 		clientset, err := kubernetes.NewForConfig(contextConfig)
 		if err != nil {
 			log.Printf("✗ Failed to create clientset for context '%s': %v", contextName, err)
+			cm.failedContexts[contextName] = fmt.Errorf("failed to create clientset: %v", err)
 			continue
 		}
 
@@ -99,6 +108,7 @@ func InitClusterManager(kubeconfig string) (*ClusterManager, error) {
 
 		if err != nil {
 			log.Printf("✗ Failed to connect to context '%s': %v", contextName, err)
+			cm.failedContexts[contextName] = fmt.Errorf("failed to connect: %v", err)
 			continue
 		}
 
@@ -150,13 +160,20 @@ func (cm *ClusterManager) GetDefaultClient() (*kubernetes.Clientset, error) {
 	return cm.GetClient(cm.defaultCluster)
 }
 
-// ListClusters returns a list of all available cluster context names
+// ListClusters returns a list of all cluster context names (including failed/offline ones)
 func (cm *ClusterManager) ListClusters() []string {
-	var clusters []string
-	for contextName := range cm.clients {
-		clusters = append(clusters, contextName)
-	}
-	return clusters
+	return cm.allContexts
+}
+
+// IsClusterOffline returns true if the cluster failed to connect during initialization
+func (cm *ClusterManager) IsClusterOffline(contextName string) bool {
+	_, isFailed := cm.failedContexts[contextName]
+	return isFailed
+}
+
+// GetClusterError returns the error for a failed cluster, or nil if not failed
+func (cm *ClusterManager) GetClusterError(contextName string) error {
+	return cm.failedContexts[contextName]
 }
 
 // GetKubeconfigPath returns the path to the kubeconfig file being used
@@ -239,7 +256,35 @@ func (cm *ClusterManager) GetClusterData(contextName string) (*models.KubeCluste
 
 // GetClusterDataLightweight returns minimal cluster info for a specific context
 // This is used by the GetClusters endpoint for listing multiple clusters
+// If the cluster is offline (failed during init), returns a cluster with offline status
 func (cm *ClusterManager) GetClusterDataLightweight(contextName string) (*models.KubeCluster, error) {
+	// Check if this cluster failed to connect
+	if cm.IsClusterOffline(contextName) {
+		clusterErr := cm.GetClusterError(contextName)
+		return &models.KubeCluster{
+			ID:      fmt.Sprintf("context-%s", contextName),
+			Name:    contextName,
+			Version: "unknown",
+			Status: models.ResourceStatus{
+				Phase:       "Offline",
+				Ready:       false,
+				Reason:      "Connection failed",
+				Message:     clusterErr.Error(),
+				LastUpdated: time.Now(),
+			},
+			ControlPlane: models.KubeControlPlane{
+				Nodes: []models.KubeNode{},
+				Status: models.ResourceStatus{
+					Ready: false,
+				},
+			},
+			Nodes:      []models.KubeNode{},
+			Namespaces: []models.KubeNamespace{},
+			Summary:    models.ClusterSummary{}, // All zeros
+		}, nil
+	}
+
+	// Cluster is online, get the client and fetch data
 	clientset, err := cm.GetClient(contextName)
 	if err != nil {
 		return nil, err

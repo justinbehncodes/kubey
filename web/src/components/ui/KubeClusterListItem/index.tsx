@@ -22,13 +22,21 @@ export default function KubeClusterListItem({
     .filter(d => d.replicas != null && d.replicas > 0)
     .length ?? 0
 
+  // Check connectivity status from backend
+  const isOffline = !cluster.status.ready
+  const hasUnhealthyResources = healthyDeployments < totalDeployments
+
   const handleSelect = () => {
+    // Prevent selection of offline clusters
+    if (isOffline) return
     onSelect?.(cluster.id, !isSelected)
   }
 
   return (
     <div
-      className={`flex items-center px-4 py-3 border rounded-lg transition-colors cursor-pointer hover:bg-muted/50 ${
+      className={`flex items-center px-4 py-3 border rounded-lg transition-colors ${
+        isOffline ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-muted/50'
+      } ${
         isSelected ? 'border-primary bg-primary/5' : 'border-border'
       }`}
       onClick={handleSelect}
@@ -66,7 +74,9 @@ export default function KubeClusterListItem({
         <div className="w-24 text-center">
           <span className="font-medium text-foreground">{totalDeployments}</span>
           <span className={`ml-1 ${
-            healthyDeployments === totalDeployments
+            totalDeployments === 0
+              ? 'text-muted-foreground'
+              : healthyDeployments === totalDeployments
               ? 'text-green-600 dark:text-green-400'
               : 'text-yellow-600 dark:text-yellow-400'
           }`}>
@@ -79,11 +89,19 @@ export default function KubeClusterListItem({
       <div className="w-8 flex justify-center ml-4">
         <div
           className={`w-2 h-2 rounded-full ${
-            healthyDeployments === totalDeployments
-              ? 'bg-green-500'
-              : 'bg-yellow-500'
+            isOffline
+              ? 'bg-gray-400 dark:bg-gray-500'
+              : hasUnhealthyResources
+              ? 'bg-yellow-500'
+              : 'bg-green-500'
           }`}
-          title={healthyDeployments === totalDeployments ? 'Healthy' : 'Issues detected'}
+          title={
+            isOffline
+              ? `Offline: ${cluster.status.message || cluster.status.reason || 'Cluster unreachable'}`
+              : hasUnhealthyResources
+              ? 'Degraded: Some resources unhealthy'
+              : 'Healthy: All systems operational'
+          }
         />
       </div>
 
