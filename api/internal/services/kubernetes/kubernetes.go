@@ -75,16 +75,16 @@ func GetClusters() ([]models.KubeCluster, error) {
 		res := <-results
 		if res.err != nil {
 			// This should not happen since GetClusterDataLightweight now handles offline clusters
-			log.Printf("❌ SKIPPING cluster %s due to error: %v", res.name, res.err)
+			log.Printf("SKIPPING cluster %s due to error: %v", res.name, res.err)
 			skippedCount++
 			continue
 		}
 		if res.cluster == nil {
-			log.Printf("❌ SKIPPING cluster %s due to nil cluster object", res.name)
+			log.Printf("SKIPPING cluster %s due to nil cluster object", res.name)
 			skippedCount++
 			continue
 		}
-		log.Printf("✅ Including cluster %s (ready=%v)", res.name, res.cluster.Status.Ready)
+		log.Printf("Including cluster %s (ready=%v)", res.name, res.cluster.Status.Ready)
 		clusters = append(clusters, *res.cluster)
 	}
 
@@ -411,7 +411,6 @@ func getClusterNamespaces(cs *kubernetes.Clientset) ([]models.KubeNamespace, err
 
 	return kubeNamespaces, nil
 }
-
 
 // getClusterDataLightweight returns minimal cluster info without loading all resources
 func getClusterDataLightweight(contextName string, cs *kubernetes.Clientset) (*models.KubeCluster, error) {
