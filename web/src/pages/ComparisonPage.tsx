@@ -93,7 +93,7 @@ export function ComparisonPage() {
         </div>
 
         {/* Cluster Selector - Collapsible */}
-        <div className="rounded-lg border bg-card">
+        <div className="rounded-lg border border-border/40 dark:border-border/60 bg-card">
           <button
             type="button"
             onClick={() => setShowClusterSelector(!showClusterSelector)}
@@ -118,7 +118,7 @@ export function ComparisonPage() {
             )}
           </button>
           {showClusterSelector && (
-            <div className="border-t p-6">
+            <div className="border-t border-border/40 dark:border-border/60 p-6">
               <ClusterSelector
                 selectedClusters={selectedClusters}
                 onSelectionChange={setSelectedClusters}
@@ -131,11 +131,11 @@ export function ComparisonPage() {
 
       {/* Comparison Controls */}
       {comparisonData && (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border/40 dark:border-border/60 bg-card p-4">
           <div className="flex items-center gap-6">
             {/* Stats */}
             <div className="text-sm">
-              <span className="font-semibold">{comparisonData.comparisons.length}</span>
+              <span className="font-semibold text-foreground">{comparisonData.comparisons.length}</span>
               <span className="ml-1 text-muted-foreground">deployments</span>
             </div>
             <div className="text-sm">
@@ -155,7 +155,7 @@ export function ComparisonPage() {
                 'flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors',
                 showOnlyDifferences
                   ? 'border-primary bg-primary/10 text-primary'
-                  : 'border-border hover:bg-accent'
+                  : 'border-border bg-card text-foreground hover:bg-accent'
               )}
             >
               <Filter className="h-4 w-4" />
@@ -167,7 +167,7 @@ export function ComparisonPage() {
               type="button"
               onClick={handleRefresh}
               disabled={loading}
-              className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 text-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-2 rounded-md border border-border bg-card text-foreground px-3 py-1.5 text-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
               Refresh
@@ -209,7 +209,7 @@ export function ComparisonPage() {
 
       {/* Cache Metadata */}
       {comparisonData && (
-        <div className="rounded-lg border bg-muted/50 p-4">
+        <div className="rounded-lg border border-border/40 dark:border-border/60 bg-muted/50 p-4">
           <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Cache Information</h3>
           <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
             {Object.entries(comparisonData.metadata.cached_at).map(([cluster, timestamp]) => (
@@ -222,7 +222,7 @@ export function ComparisonPage() {
             ))}
           </div>
           {comparisonData.metadata.errors && (
-            <div className="mt-3 space-y-1 border-t pt-3">
+            <div className="mt-3 space-y-1 border-t border-border/40 dark:border-border/60 pt-3">
               <div className="text-xs font-semibold text-destructive">Errors:</div>
               {Object.entries(comparisonData.metadata.errors).map(([cluster, errorMsg]) => (
                 <div key={cluster} className="text-xs text-destructive">

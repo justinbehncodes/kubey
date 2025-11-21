@@ -48,7 +48,7 @@ export function ComparisonTable({
   }
 
   return (
-    <div className="rounded-lg border bg-card overflow-hidden">
+    <div className="rounded-lg border border-border/40 dark:border-border/60 bg-card overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow>
@@ -176,8 +176,8 @@ function ClusterDeploymentCell({
               className={cn(
                 'rounded-md border px-2.5 py-1.5 text-xs',
                 isDifferent
-                  ? 'bg-muted border-border text-foreground'
-                  : 'bg-card border-border text-muted-foreground'
+                  ? 'bg-muted border-border/40 dark:border-border/60 text-foreground'
+                  : 'bg-card border-border/40 dark:border-border/60 text-muted-foreground'
               )}
             >
               <div className="font-semibold mb-0.5 text-foreground">{container.name}</div>
