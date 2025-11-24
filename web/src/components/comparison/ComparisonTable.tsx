@@ -84,16 +84,41 @@ interface DeploymentRowProps {
 
 function DeploymentRow({ comparison, clusters }: DeploymentRowProps) {
   const hasDifferences = comparison.containers.some((c) => c.has_differences)
+  const hasVariants = comparison.variants && comparison.variants.length > 0
+  const matchStrategy = comparison.match_strategy || 'exact'
 
   return (
     <TableRow className={cn(hasDifferences && 'bg-accent/50')}>
       {/* Deployment Name Column */}
       <TableCell className="font-medium">
         <div className="flex flex-col gap-1">
-          <span className="text-foreground">{comparison.workload_id}</span>
-          <span className="text-xs text-muted-foreground">
-            {comparison.containers.length} container{comparison.containers.length !== 1 ? 's' : ''}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-foreground">{comparison.workload_id}</span>
+            {matchStrategy !== 'exact' && (
+              <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                {matchStrategy}
+              </span>
+            )}
+          </div>
+          {hasVariants && (
+            <span className="text-xs text-muted-foreground">
+              {comparison.variants.length} variant{comparison.variants.length !== 1 ? 's' : ''}
+            </span>
+          )}
+          {/* Show variant details */}
+          {hasVariants && comparison.variants.length > 1 && (
+            <div className="flex flex-wrap gap-1 mt-1">
+              {comparison.variants.map((variant, idx) => (
+                <span
+                  key={idx}
+                  className="text-xs text-muted-foreground font-mono bg-muted/50 px-1.5 py-0.5 rounded"
+                  title={`${variant.cluster}: ${variant.original_name}`}
+                >
+                  {variant.original_name}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </TableCell>
 
@@ -111,12 +136,17 @@ function DeploymentRow({ comparison, clusters }: DeploymentRowProps) {
           )
         }
 
+        // Find variant for this cluster
+        const variant = comparison.variants?.find(v => v.cluster === cluster)
+
         return (
           <TableCell key={cluster}>
             <ClusterDeploymentCell
               deployment={deployment}
               containers={comparison.containers}
               cluster={cluster}
+              variant={variant}
+              allDeployments={comparison.deployments}
             />
           </TableCell>
         )
@@ -138,21 +168,69 @@ interface ClusterDeploymentCellProps {
     has_differences: boolean
   }>
   cluster: string
+  variant?: {
+    cluster: string
+    original_name: string
+    region: string
+    environment: string
+    datacenter: string
+  }
+  allDeployments: Record<string, { namespace: string }>
 }
 
 function ClusterDeploymentCell({
   deployment,
   containers,
-  cluster
+  cluster,
+  variant,
+  allDeployments
 }: ClusterDeploymentCellProps) {
+  // Check if there are namespace differences across clusters
+  const namespaces = Object.values(allDeployments).map(d => d.namespace)
+  const uniqueNamespaces = [...new Set(namespaces)]
+  const hasNamespaceDifference = uniqueNamespaces.length > 1
+
   return (
     <div className="flex flex-col gap-2.5">
       {/* Namespace badge */}
-      <div>
-        <Badge variant="secondary" className="text-xs font-medium">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Badge
+          variant="secondary"
+          className={cn(
+            "text-xs font-medium",
+            hasNamespaceDifference && "ring-1 ring-orange-500/50"
+          )}
+          title={hasNamespaceDifference ? `Namespace varies across clusters (${uniqueNamespaces.join(', ')})` : undefined}
+        >
           {deployment.namespace}
         </Badge>
       </div>
+
+      {/* Variant badges (region, environment) */}
+      {(variant?.region || variant?.environment) && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {variant?.region && (
+            <Badge variant="outline" className="text-xs font-medium text-blue-600 dark:text-blue-400">
+              {variant.region.toUpperCase()}
+            </Badge>
+          )}
+          {variant?.environment && (
+            <Badge
+              variant="outline"
+              className={cn(
+                "text-xs font-medium",
+                variant.environment === 'prod' || variant.environment === 'production'
+                  ? "text-red-600 dark:text-red-400"
+                  : variant.environment === 'stage' || variant.environment === 'staging'
+                  ? "text-yellow-600 dark:text-yellow-400"
+                  : "text-green-600 dark:text-green-400"
+              )}
+            >
+              {variant.environment}
+            </Badge>
+          )}
+        </div>
+      )}
 
       {/* Container images */}
       <div className="flex flex-col gap-1.5">

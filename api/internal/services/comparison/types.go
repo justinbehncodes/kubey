@@ -27,9 +27,12 @@ type ContainerInfo struct {
 
 // WorkloadComparison represents the comparison result for a single deployment across multiple clusters
 type WorkloadComparison struct {
-	WorkloadID  string                          `json:"workload_id"` // Deployment name
-	Deployments map[string]DeploymentInstance   `json:"deployments"` // key: cluster name
-	Containers  []ContainerComparison           `json:"containers"`
+	WorkloadID     string                        `json:"workload_id"`      // Deployment name (or family name if grouped)
+	NormalizedName string                        `json:"normalized_name"`  // Family name without region/env/dc
+	Deployments    map[string]DeploymentInstance `json:"deployments"`      // key: cluster name
+	Containers     []ContainerComparison         `json:"containers"`
+	Variants       []DeploymentVariant           `json:"variants"`         // All deployment variants found
+	MatchStrategy  string                        `json:"match_strategy"`   // "exact", "family", "region-aware"
 }
 
 // DeploymentInstance represents metadata about a deployment in a specific cluster
@@ -64,4 +67,46 @@ type ComparisonMetadata struct {
 type ComparisonResponse struct {
 	Comparisons []WorkloadComparison `json:"comparisons"`
 	Metadata    ComparisonMetadata   `json:"metadata"`
+}
+
+// DeploymentVariant represents a specific variant of a deployment in a cluster
+type DeploymentVariant struct {
+	Cluster      string `json:"cluster"`
+	OriginalName string `json:"original_name"`
+	Region       string `json:"region"`
+	Environment  string `json:"environment"`
+	Datacenter   string `json:"datacenter"`
+}
+
+// ComparisonOptions defines options for advanced deployment comparison and filtering
+type ComparisonOptions struct {
+	// Matching Options
+	GroupByFamily       bool     `json:"groupByFamily"`       // Group deployments by normalized family name
+	IgnoreNamespace     bool     `json:"ignoreNamespace"`     // Ignore namespace differences when matching
+	IgnoreRegionContext bool     `json:"ignoreRegionContext"` // Ignore region differences in deployment names
+	IgnoreEnvironment   bool     `json:"ignoreEnvironment"`   // Ignore environment differences when matching
+
+	// Filter Options
+	FilterEnvironment   string   `json:"filterEnvironment"`   // Only include deployments in this environment (e.g., "prod", "stage")
+	FilterRegion        string   `json:"filterRegion"`        // Only include deployments in this region (e.g., "us", "eu")
+
+	// Pattern Configuration
+	RegionPatterns      []string `json:"regionPatterns"`      // Custom region identifiers (defaults to common patterns)
+	EnvironmentPatterns []string `json:"environmentPatterns"` // Custom environment identifiers
+	DatacenterPatterns  []string `json:"datacenterPatterns"`  // Custom datacenter identifiers
+}
+
+// DefaultComparisonOptions returns the standard comparison options (exact matching, no filters)
+func DefaultComparisonOptions() ComparisonOptions {
+	return ComparisonOptions{
+		GroupByFamily:       false,
+		IgnoreNamespace:     false,
+		IgnoreRegionContext: false,
+		IgnoreEnvironment:   false,
+		FilterEnvironment:   "",
+		FilterRegion:        "",
+		RegionPatterns:      []string{"us", "eu", "asia", "west", "east", "central", "north", "south"},
+		EnvironmentPatterns: []string{"prod", "stage", "dev", "qa", "test"},
+		DatacenterPatterns:  []string{},
+	}
 }

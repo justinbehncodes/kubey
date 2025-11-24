@@ -32,12 +32,29 @@ var defaultExcludedNamespaces = []string{
 // Query parameters:
 //   - clusters (required): comma-separated list of cluster names/context names
 //   - exclude_namespaces (optional): comma-separated list of namespaces to exclude
+//   - group_by_family (optional): true to match deployment variants (e.g., "app-us" with "app-eu")
+//   - ignore_region (optional): true to ignore region differences in names
+//   - ignore_namespace (optional): true to match across namespaces
+//   - ignore_environment (optional): true to ignore environment differences
+//   - filter_environment (optional): only include deployments in this environment (e.g., "prod", "stage")
+//   - filter_region (optional): only include deployments in this region (e.g., "us", "eu")
 //
-// Example: /api/compare/deployments?clusters=dev,stage,prod&exclude_namespaces=kube-system
+// Examples:
+//   Basic: /api/compare/deployments?clusters=dev,stage,prod
+//   Cross-region: /api/compare/deployments?clusters=stage-us,stage-eu&group_by_family=true
+//   Filtered: /api/compare/deployments?clusters=all-envs&filter_environment=prod&group_by_family=true
 func CompareDeployments(c *gin.Context) {
 	// Parse query parameters
 	clustersParam := c.Query("clusters")
 	excludeNamespacesParam := c.Query("exclude_namespaces")
+
+	// Parse comparison options
+	groupByFamily := c.Query("group_by_family") == "true"
+	ignoreRegion := c.Query("ignore_region") == "true"
+	ignoreNamespace := c.Query("ignore_namespace") == "true"
+	ignoreEnvironment := c.Query("ignore_environment") == "true"
+	filterEnvironment := c.Query("filter_environment")
+	filterRegion := c.Query("filter_region")
 
 	// Validate required parameters
 	if clustersParam == "" {
@@ -121,8 +138,24 @@ func CompareDeployments(c *gin.Context) {
 		clusterSnapshots[clusterID] = snapshot
 	}
 
-	// Match deployments across clusters
-	comparisons := comparison.MatchDeployments(clusterSnapshots)
+	// Build comparison options
+	comparisonOptions := comparison.ComparisonOptions{
+		GroupByFamily:       groupByFamily,
+		IgnoreNamespace:     ignoreNamespace,
+		IgnoreRegionContext: ignoreRegion,
+		IgnoreEnvironment:   ignoreEnvironment,
+		FilterEnvironment:   filterEnvironment,
+		FilterRegion:        filterRegion,
+		RegionPatterns:      []string{"us", "eu", "asia", "apac", "west", "east", "central", "north", "south"},
+		EnvironmentPatterns: []string{"prod", "production", "stage", "staging", "stg", "dev", "development", "qa", "test"},
+		DatacenterPatterns:  []string{},
+	}
+
+	log.Printf("[CompareDeployments] Using options: groupByFamily=%v, ignoreRegion=%v, ignoreNamespace=%v, filterEnv=%s, filterRegion=%s",
+		groupByFamily, ignoreRegion, ignoreNamespace, filterEnvironment, filterRegion)
+
+	// Match deployments across clusters with options
+	comparisons := comparison.MatchDeploymentsWithOptions(clusterSnapshots, comparisonOptions, nil)
 
 	// Build metadata
 	metadata := comparison.BuildComparisonMetadata(requestedClusters, clusterSnapshots)
