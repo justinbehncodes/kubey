@@ -30,30 +30,74 @@ async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> 
 export interface CompareDeploymentsOptions {
   clusterIds: string[]
   excludeNamespaces?: string[]
+  // Advanced filtering options
+  groupByFamily?: boolean
+  ignoreRegion?: boolean
+  ignoreNamespace?: boolean
+  ignoreEnvironment?: boolean
+  filterEnvironment?: string
+  filterRegion?: string
 }
 
 /**
- * Compare deployments across multiple Kubernetes clusters
+ * Compare deployments across multiple Kubernetes clusters with advanced filtering
  * @param options.clusterIds - Array of cluster IDs to compare (minimum 2)
  * @param options.excludeNamespaces - Optional array of namespaces to exclude from comparison
+ * @param options.groupByFamily - Group deployment variants (e.g., "app-us" with "app-eu")
+ * @param options.ignoreRegion - Ignore region differences in deployment names
+ * @param options.ignoreNamespace - Match deployments across different namespaces
+ * @param options.ignoreEnvironment - Ignore environment differences when matching
+ * @param options.filterEnvironment - Only include deployments in this environment
+ * @param options.filterRegion - Only include deployments in this region
  * @returns Comparison response with deployment differences highlighted
  */
 export const compareDeployments = async ({
   clusterIds,
-  excludeNamespaces
+  excludeNamespaces,
+  groupByFamily = false,
+  ignoreRegion = false,
+  ignoreNamespace = false,
+  ignoreEnvironment = false,
+  filterEnvironment,
+  filterRegion
 }: CompareDeploymentsOptions): Promise<ComparisonResponse> => {
   if (clusterIds.length < 2) {
     throw createApiError('At least 2 clusters are required for comparison', 400)
   }
 
-  const clustersParam = clusterIds.join(',')
-  let endpoint = `/api/compare/deployments?clusters=${clustersParam}`
+  // Build query parameters
+  const params = new URLSearchParams()
+  params.append('clusters', clusterIds.join(','))
 
   if (excludeNamespaces && excludeNamespaces.length > 0) {
-    const namespacesParam = excludeNamespaces.join(',')
-    endpoint += `&exclude_namespaces=${namespacesParam}`
+    params.append('exclude_namespaces', excludeNamespaces.join(','))
   }
 
+  if (groupByFamily) {
+    params.append('group_by_family', 'true')
+  }
+
+  if (ignoreRegion) {
+    params.append('ignore_region', 'true')
+  }
+
+  if (ignoreNamespace) {
+    params.append('ignore_namespace', 'true')
+  }
+
+  if (ignoreEnvironment) {
+    params.append('ignore_environment', 'true')
+  }
+
+  if (filterEnvironment) {
+    params.append('filter_environment', filterEnvironment)
+  }
+
+  if (filterRegion) {
+    params.append('filter_region', filterRegion)
+  }
+
+  const endpoint = `/api/compare/deployments?${params.toString()}`
   return fetchApi<ComparisonResponse>(endpoint)
 }
 

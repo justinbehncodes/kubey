@@ -185,10 +185,21 @@ export interface DeploymentInstance {
   annotations: Record<string, string>
 }
 
+export interface DeploymentVariant {
+  cluster: string
+  original_name: string
+  region: string
+  environment: string
+  datacenter: string
+}
+
 export interface WorkloadComparison {
-  workload_id: string // Deployment name
+  workload_id: string // Deployment name (or family name if grouped)
+  normalized_name: string // Family name without region/env/dc
   deployments: Record<string, DeploymentInstance> // key: cluster name
   containers: ContainerComparison[]
+  variants: DeploymentVariant[] // All deployment variants found
+  match_strategy: 'exact' | 'family' | 'region-aware' // Matching strategy used
 }
 
 export interface ComparisonMetadata {
@@ -200,4 +211,15 @@ export interface ComparisonMetadata {
 export interface ComparisonResponse {
   comparisons: WorkloadComparison[]
   metadata: ComparisonMetadata
+}
+
+// Comparison filter options
+export interface ComparisonFilterOptions {
+  groupByFamily: boolean
+  ignoreRegion: boolean
+  ignoreNamespace: boolean
+  ignoreEnvironment: boolean
+  filterEnvironment: string
+  filterRegion: string
+  showOnlyDifferences: boolean
 }
