@@ -269,13 +269,13 @@ export function ComparisonPage() {
 
       {/* Cache Metadata */}
       {comparisonData && (
-        <div className="rounded-lg border border-border/40 dark:border-border/60 bg-muted/50 p-4">
-          <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Cache Information</h3>
+        <div className="rounded-lg border border-border/40 dark:border-border/60 bg-card p-4">
+          <h3 className="mb-2 text-sm font-semibold text-foreground">Cache Information</h3>
           <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
             {Object.entries(comparisonData.metadata.cached_at).map(([cluster, timestamp]) => (
               <div key={cluster} className="flex items-center justify-between">
-                <span className="font-mono">{cluster}:</span>
-                <span className="text-muted-foreground">
+                <span className="font-mono text-foreground">{cluster}:</span>
+                <span className="text-foreground">
                   {timestamp ? new Date(timestamp).toLocaleString() : 'Failed'}
                 </span>
               </div>
@@ -286,7 +286,7 @@ export function ComparisonPage() {
               <div className="text-xs font-semibold text-destructive">Errors:</div>
               {Object.entries(comparisonData.metadata.errors).map(([cluster, errorMsg]) => (
                 <div key={cluster} className="text-xs text-destructive">
-                  <span className="font-mono">{cluster}:</span> {errorMsg}
+                  <span className="font-mono text-foreground">{cluster}:</span> {errorMsg}
                 </div>
               ))}
             </div>

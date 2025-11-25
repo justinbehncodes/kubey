@@ -106,19 +106,32 @@ function DeploymentRow({ comparison, clusters }: DeploymentRowProps) {
             </span>
           )}
           {/* Show variant details */}
-          {hasVariants && comparison.variants.length > 1 && (
-            <div className="flex flex-wrap gap-1 mt-1">
-              {comparison.variants.map((variant, idx) => (
-                <span
-                  key={idx}
-                  className="text-xs text-muted-foreground font-mono bg-muted/50 px-1.5 py-0.5 rounded"
-                  title={`${variant.cluster}: ${variant.original_name}`}
-                >
-                  {variant.original_name}
-                </span>
-              ))}
-            </div>
-          )}
+          {hasVariants && comparison.variants.length > 1 && (() => {
+            // Check if all variants have the same deployment name
+            const variantNames = comparison.variants.map(v => v.original_name)
+            const allSameName = variantNames.every(name => name === variantNames[0])
+
+            return (
+              <div className="flex flex-wrap gap-1 mt-1">
+                {comparison.variants.map((variant, idx) => {
+                  const deployment = comparison.deployments[variant.cluster]
+                  const displayText = allSameName && deployment
+                    ? `${variant.original_name} (${deployment.namespace})`
+                    : variant.original_name
+
+                  return (
+                    <span
+                      key={idx}
+                      className="text-xs text-muted-foreground font-mono bg-muted/50 px-1.5 py-0.5 rounded"
+                      title={`${variant.cluster}: ${variant.original_name}${deployment ? ` in ${deployment.namespace}` : ''}`}
+                    >
+                      {displayText}
+                    </span>
+                  )
+                })}
+              </div>
+            )
+          })()}
         </div>
       </TableCell>
 
