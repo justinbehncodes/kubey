@@ -6,12 +6,14 @@ interface KubeClusterItemProps {
   cluster: KubeCluster
   isSelected?: boolean
   onSelect?: (id: string, selected: boolean) => void
+  onClick?: (id: string) => void
 }
 
 export default function KubeClusterItem({
   cluster,
   isSelected = false,
-  onSelect
+  onSelect,
+  onClick
 }: KubeClusterItemProps) {
   // Use summary data if available, otherwise calculate from nodes/namespaces
   const totalPods = cluster.summary?.totalPods ?? cluster.nodes?.flatMap(n => n.pods || []).length ?? 0
@@ -97,6 +99,7 @@ export default function KubeClusterItem({
       description={description}
       isSelected={isSelected}
       onSelect={handleSelect}
+      onClick={onClick}
     />
   )
 }

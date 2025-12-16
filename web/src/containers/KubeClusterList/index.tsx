@@ -6,6 +6,7 @@ interface KubeClusterListProps {
   clusters: KubeCluster[]
   selectedClusters?: string[]
   onSelectionChange?: (selectedIds: string[]) => void
+  onClusterClick?: (id: string) => void
   view?: 'card' | 'list'
   emptyMessage?: string
   gridCols?: {
@@ -20,6 +21,7 @@ export default function KubeClusterList({
   clusters,
   selectedClusters = [],
   onSelectionChange,
+  onClusterClick,
   view = 'card',
   emptyMessage = "No clusters available",
 }: KubeClusterListProps) {
@@ -51,7 +53,7 @@ export default function KubeClusterList({
       <div className="space-y-2">
         {/* Optional header for desktop */}
         <div className="hidden md:flex px-4 py-2 text-sm font-medium text-muted-foreground border-b">
-          <div className="w-8"></div>
+          {onSelectionChange && <div className="w-8"></div>}
           <div className="flex-1">Cluster</div>
           <div className="flex items-center gap-6">
             <div className="w-16 text-center">Pods</div>
@@ -67,6 +69,7 @@ export default function KubeClusterList({
             cluster={cluster}
             isSelected={internalSelection.includes(cluster.id)}
             onSelect={handleClusterSelect}
+            onClick={onClusterClick}
           />
         ))}
       </div>
@@ -82,6 +85,7 @@ export default function KubeClusterList({
             cluster={cluster}
             isSelected={internalSelection.includes(cluster.id)}
             onSelect={handleClusterSelect}
+            onClick={onClusterClick}
           />
         ))}
       </div>

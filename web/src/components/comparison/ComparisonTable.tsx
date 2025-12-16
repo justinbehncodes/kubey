@@ -207,16 +207,17 @@ function ClusterDeploymentCell({
     <div className="flex flex-col gap-2.5">
       {/* Namespace badge */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <Badge
-          variant="secondary"
-          className={cn(
-            "text-xs font-medium",
-            hasNamespaceDifference && "ring-1 ring-orange-500/50"
-          )}
-          title={hasNamespaceDifference ? `Namespace varies across clusters (${uniqueNamespaces.join(', ')})` : undefined}
-        >
-          {deployment.namespace}
-        </Badge>
+        <div title={hasNamespaceDifference ? `Namespace varies across clusters (${uniqueNamespaces.join(', ')})` : undefined}>
+          <Badge
+            variant="secondary"
+            className={cn(
+              "text-xs font-medium",
+              hasNamespaceDifference && "ring-1 ring-orange-500/50"
+            )}
+          >
+            {deployment.namespace}
+          </Badge>
+        </div>
       </div>
 
       {/* Variant badges (region, environment) */}
