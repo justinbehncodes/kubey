@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { ChevronLeft, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react'
 import { DefaultLayout } from '@/components/layout'
@@ -19,15 +19,7 @@ export function ClusterDetailPage() {
     namespace: string
   } | null>(null)
 
-  useEffect(() => {
-    if (!id) {
-      navigate('/home')
-      return
-    }
-    fetchCluster()
-  }, [id])
-
-  const fetchCluster = async () => {
+  const fetchCluster = useCallback(async () => {
     if (!id) return
 
     try {
@@ -45,7 +37,15 @@ export function ClusterDetailPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [id])
+
+  useEffect(() => {
+    if (!id) {
+      navigate('/home')
+      return
+    }
+    fetchCluster()
+  }, [id, navigate, fetchCluster])
 
   const toggleNamespace = (namespaceName: string) => {
     const newExpanded = new Set(expandedNamespaces)
