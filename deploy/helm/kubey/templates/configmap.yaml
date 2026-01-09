@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "kubey.fullname" . }}-config
+  labels:
+    {{- include "kubey.labels" . | nindent 4 }}
+data:
+  ENVIRONMENT: "production"
+  HOST: "0.0.0.0"
+  PORT: "8080"
+  AUTH_MODE: {{ .Values.authMode | quote }}
+  DATABASE_PATH: "/data/kubey.db"
+  STATIC_PATH: "/app/static"
+  ENABLE_IN_CLUSTER: {{ .Values.enableInCluster | quote }}
+  {{- if .Values.oauth.callbackUrl }}
+  OAUTH_CALLBACK_URL: {{ .Values.oauth.callbackUrl | quote }}
+  {{- end }}

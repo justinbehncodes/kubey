@@ -1,0 +1,48 @@
+import type { AuthModeResponse, User } from '@/types/auth'
+
+const API_BASE = '/api'
+const AUTH_BASE = '/auth'
+
+export async function getAuthMode(): Promise<AuthModeResponse> {
+  const response = await fetch(`${API_BASE}/mode`)
+  if (!response.ok) {
+    throw new Error('Failed to get auth mode')
+  }
+  return response.json()
+}
+
+export async function getCurrentUser(): Promise<User> {
+  const response = await fetch(`${API_BASE}/me`, {
+    credentials: 'include',
+  })
+  if (!response.ok) {
+    throw new Error('Not authenticated')
+  }
+  return response.json()
+}
+
+export async function refreshToken(): Promise<{ accessToken: string; expiresAt: string }> {
+  const response = await fetch(`${AUTH_BASE}/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+  })
+  if (!response.ok) {
+    throw new Error('Failed to refresh token')
+  }
+  return response.json()
+}
+
+export async function logout(): Promise<void> {
+  await fetch(`${AUTH_BASE}/logout`, {
+    method: 'POST',
+    credentials: 'include',
+  })
+}
+
+export function getGitHubLoginUrl(): string {
+  return `${AUTH_BASE}/login/github`
+}
+
+export function getGoogleLoginUrl(): string {
+  return `${AUTH_BASE}/login/google`
+}

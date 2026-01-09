@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react'
+import { MetricsDisplay } from '@/components/ui/MetricsDisplay'
 import type { KubeCluster } from '@/types/kube'
 
 interface KubeClusterListItemProps {
@@ -32,17 +33,13 @@ export default function KubeClusterListItem({
     // Prevent any action on offline clusters
     if (isOffline) return
 
-    // If there's selection capability, don't navigate on row click
-    if (onSelect) {
-      // Don't do anything - checkbox handles selection
-      const target = e.target as HTMLElement
-      if (target.closest('[data-checkbox]')) {
-        return
-      }
+    // Don't navigate if clicking the checkbox area
+    const target = e.target as HTMLElement
+    if (target.closest('[data-checkbox]')) {
       return
     }
 
-    // For non-selectable rows, navigate on any click
+    // Navigate on click (unless in selection mode without onClick)
     onClick?.(cluster.id)
   }
 
@@ -105,6 +102,18 @@ export default function KubeClusterListItem({
           }`}>
             ({healthyDeployments} healthy)
           </span>
+        </div>
+        {/* Resource Utilization */}
+        <div className="w-44">
+          {!isOffline && (
+            <MetricsDisplay
+              cpuPercent={cluster.summary?.cpuUtilization}
+              memoryPercent={cluster.summary?.memoryUtilization}
+              podPercent={cluster.summary?.podUtilization}
+              metricsAvailable={cluster.summary?.metricsAvailable}
+              variant="badge"
+            />
+          )}
         </div>
       </div>
 

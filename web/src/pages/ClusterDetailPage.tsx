@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom'
 import { ChevronLeft, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react'
 import { DefaultLayout } from '@/components/layout'
 import { DeploymentDetailModal } from '@/components/cluster/DeploymentDetailModal'
+import { MetricsDisplay } from '@/components/ui/MetricsDisplay'
 import { getCluster } from '@/services'
 import type { KubeCluster, KubeDeployment } from '@/types/kube'
 import { cn } from '@/lib/utils'
@@ -134,20 +135,42 @@ export function ClusterDetailPage() {
         {/* Control Plane Info */}
         <div className="rounded-lg border border-border/40 dark:border-border/60 bg-card p-6">
           <h2 className="text-lg font-semibold text-foreground mb-4">Control Plane</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
             <div>
               <div className="text-muted-foreground mb-1">Kubernetes Version</div>
               <div className="font-medium text-foreground">{cluster.version}</div>
             </div>
             <div>
               <div className="text-muted-foreground mb-1">Node Count</div>
-              <div className="font-medium text-foreground">{cluster.summary.totalNodes}</div>
+              <div className="font-medium text-foreground">
+                {cluster.summary.readyNodes} / {cluster.summary.totalNodes} ready
+              </div>
             </div>
             <div>
               <div className="text-muted-foreground mb-1">Pod Count</div>
               <div className="font-medium text-foreground">
-                {cluster.summary.runningPods} / {cluster.summary.totalPods}
+                {cluster.summary.runningPods} / {cluster.summary.totalPods} running
               </div>
+            </div>
+            <div>
+              <div className="text-muted-foreground mb-1">Deployments</div>
+              <div className="font-medium text-foreground">{cluster.summary.totalDeployments}</div>
+            </div>
+          </div>
+
+          {/* Resource Utilization */}
+          <div className="mt-6 pt-6 border-t border-border/40 dark:border-border/60">
+            <h3 className="text-sm font-medium text-foreground mb-3">Resource Utilization</h3>
+            <div className="max-w-md">
+              <MetricsDisplay
+                cpuPercent={cluster.summary.cpuUtilization}
+                memoryPercent={cluster.summary.memoryUtilization}
+                podPercent={cluster.summary.podUtilization}
+                podCount={cluster.summary.totalPods}
+                podCapacity={cluster.summary.podCapacity}
+                metricsAvailable={cluster.summary.metricsAvailable}
+                variant="full"
+              />
             </div>
           </div>
         </div>
@@ -160,11 +183,11 @@ export function ClusterDetailPage() {
             </h2>
             <p className="text-sm text-muted-foreground mt-1">
               {totalDeployments} deployment{totalDeployments !== 1 ? 's' : ''} across{' '}
-              {cluster.namespaces.length} namespace{cluster.namespaces.length !== 1 ? 's' : ''}
+              {cluster.namespaces?.length ?? 0} namespace{(cluster.namespaces?.length ?? 0) !== 1 ? 's' : ''}
             </p>
           </div>
 
-          {cluster.namespaces.length === 0 ? (
+          {!cluster.namespaces || cluster.namespaces.length === 0 ? (
             <div className="p-6 text-center text-muted-foreground">
               No namespaces found in this cluster
             </div>
@@ -187,8 +210,8 @@ export function ClusterDetailPage() {
                       <div>
                         <div className="font-medium text-foreground">{namespace.name}</div>
                         <div className="text-sm text-muted-foreground">
-                          {namespace.deployments.length} deployment
-                          {namespace.deployments.length !== 1 ? 's' : ''}
+                          {namespace.deployments?.length ?? 0} deployment
+                          {(namespace.deployments?.length ?? 0) !== 1 ? 's' : ''}
                         </div>
                       </div>
                     </div>
@@ -197,7 +220,7 @@ export function ClusterDetailPage() {
                   {/* Deployments Table */}
                   {expandedNamespaces.has(namespace.name) && (
                     <div className="px-4 pb-4">
-                      {namespace.deployments.length === 0 ? (
+                      {!namespace.deployments || namespace.deployments.length === 0 ? (
                         <div className="text-sm text-muted-foreground text-center py-4">
                           No deployments in this namespace
                         </div>
@@ -274,6 +297,7 @@ export function ClusterDetailPage() {
         <DeploymentDetailModal
           deployment={selectedDeployment.deployment}
           namespace={selectedDeployment.namespace}
+          clusterId={id!}
           onClose={() => setSelectedDeployment(null)}
         />
       )}

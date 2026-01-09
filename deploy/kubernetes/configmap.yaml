@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kubey-config
+  namespace: kubey
+  labels:
+    app.kubernetes.io/name: kubey
+data:
+  ENVIRONMENT: "production"
+  HOST: "0.0.0.0"
+  PORT: "8080"
+  AUTH_MODE: "single"
+  DATABASE_PATH: "/data/kubey.db"
+  STATIC_PATH: "/app/static"
+  ENABLE_IN_CLUSTER: "true"

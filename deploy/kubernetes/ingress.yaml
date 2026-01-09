@@ -1,0 +1,31 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kubey
+  namespace: kubey
+  labels:
+    app.kubernetes.io/name: kubey
+  annotations:
+    # Uncomment for nginx ingress controller
+    # nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # Uncomment for cert-manager TLS
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  # Uncomment to specify ingress class
+  # ingressClassName: nginx
+  rules:
+    - host: kubey.example.com  # Change to your domain
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kubey
+                port:
+                  name: http
+  # Uncomment for TLS
+  # tls:
+  #   - hosts:
+  #       - kubey.example.com
+  #     secretName: kubey-tls

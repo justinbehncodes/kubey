@@ -17,19 +17,23 @@ interface KubeClusterListProps {
   }
 }
 
+const EMPTY_ARRAY: string[] = []
+
 export default function KubeClusterList({
   clusters,
-  selectedClusters = [],
+  selectedClusters,
   onSelectionChange,
   onClusterClick,
   view = 'card',
   emptyMessage = "No clusters available",
 }: KubeClusterListProps) {
-  const [internalSelection, setInternalSelection] = useState<string[]>(selectedClusters)
+  // Use stable empty array reference to prevent infinite re-renders
+  const selection = selectedClusters ?? EMPTY_ARRAY
+  const [internalSelection, setInternalSelection] = useState<string[]>(selection)
 
   useEffect(() => {
-    setInternalSelection(selectedClusters)
-  }, [selectedClusters])
+    setInternalSelection(selection)
+  }, [selection])
 
   const handleClusterSelect = (id: string, selected: boolean) => {
     const newSelection = selected
@@ -52,23 +56,24 @@ export default function KubeClusterList({
     return (
       <div className="space-y-2">
         {/* Optional header for desktop */}
-        <div className="hidden md:flex px-4 py-2 text-sm font-medium text-muted-foreground border-b">
-          {onSelectionChange && <div className="w-8"></div>}
+        <div className="hidden md:flex items-center px-4 py-2 text-sm font-medium text-muted-foreground border-b">
+          {onSelectionChange && <div className="w-8" />}
           <div className="flex-1">Cluster</div>
           <div className="flex items-center gap-6">
             <div className="w-16 text-center">Pods</div>
             <div className="w-16 text-center">Nodes</div>
             <div className="w-20 text-center">Namespaces</div>
             <div className="w-24 text-center">Deployments</div>
+            <div className="w-44 text-center">Usage</div>
           </div>
-          <div className="w-8 text-center">Status</div>
+          <div className="w-8 ml-4 text-center">Status</div>
         </div>
         {clusters.map((cluster) => (
           <KubeClusterListItem
             key={cluster.id}
             cluster={cluster}
             isSelected={internalSelection.includes(cluster.id)}
-            onSelect={handleClusterSelect}
+            onSelect={onSelectionChange ? handleClusterSelect : undefined}
             onClick={onClusterClick}
           />
         ))}
@@ -84,7 +89,7 @@ export default function KubeClusterList({
             key={cluster.id}
             cluster={cluster}
             isSelected={internalSelection.includes(cluster.id)}
-            onSelect={handleClusterSelect}
+            onSelect={onSelectionChange ? handleClusterSelect : undefined}
             onClick={onClusterClick}
           />
         ))}

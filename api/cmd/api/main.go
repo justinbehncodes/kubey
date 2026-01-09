@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"kubey/api/internal/auth"
 	"kubey/api/internal/config"
+	// "kubey/api/internal/database"
 	"kubey/api/internal/middlewares/logging"
 	"kubey/api/internal/middlewares/recovery"
 	"kubey/api/internal/middlewares/request"
@@ -21,6 +23,37 @@ import (
 
 func main() {
 	cfg := config.LoadApi()
+
+	// TEMPORARY: Database and auth disabled (requires CGO/gcc for SQLite)
+	// TODO: Install gcc or use pure Go SQLite to enable auth features
+
+	// Initialize database
+	// if err := database.Init(cfg.DatabasePath); err != nil {
+	// 	log.Fatalf("Failed to initialize database: %v", err)
+	// }
+	// defer database.Close()
+
+	// Initialize auth service
+	authConfig := &auth.Config{
+		Mode:             auth.AuthMode(cfg.AuthMode),
+		JWTSecret:        cfg.JWTSecret,
+		AccessDuration:   cfg.AccessDuration,
+		RefreshDuration:  cfg.RefreshDuration,
+		GitHubClientID:   cfg.GitHubClientID,
+		GitHubSecret:     cfg.GitHubClientSecret,
+		GoogleClientID:   cfg.GoogleClientID,
+		GoogleSecret:     cfg.GoogleClientSecret,
+		OAuthCallbackURL: cfg.OAuthCallbackURL,
+	}
+
+	// Generate JWT secret if not provided (for development)
+	if authConfig.JWTSecret == "" {
+		authConfig.JWTSecret = "dev-jwt-secret-change-in-production"
+		log.Println("Warning: Using default JWT secret. Set JWT_SECRET in production!")
+	}
+
+	authService := auth.NewService(authConfig)
+	log.Println("Warning: Running without database - auth features disabled!")
 
 	// Initialize Kubernetes client
 	if err := kubernetes.InitClient(cfg.KubeConfig); err != nil {
@@ -43,7 +76,29 @@ func main() {
 	// 4. CORS - handle cross-origin requests
 	router.Use(security.CORS(cfg))
 
-	routes.Setup(router, cfg)
+	routes.Setup(router, cfg, authService)
+
+	// Serve static files if STATIC_PATH is configured (for Docker deployment)
+	if cfg.StaticPath != "" {
+		// Serve static files
+		router.Static("/assets", cfg.StaticPath+"/assets")
+
+		// SPA fallback - serve index.html for all non-API routes
+		router.NoRoute(func(c *gin.Context) {
+			// Don't serve index.html for API routes
+			if len(c.Request.URL.Path) >= 4 && c.Request.URL.Path[:4] == "/api" {
+				c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+				return
+			}
+			if len(c.Request.URL.Path) >= 5 && c.Request.URL.Path[:5] == "/auth" {
+				c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+				return
+			}
+			c.File(cfg.StaticPath + "/index.html")
+		})
+
+		log.Printf("Serving static files from %s", cfg.StaticPath)
+	}
 
 	srv := &http.Server{
 		Addr:         cfg.Host + ":" + cfg.Port,

@@ -19,6 +19,19 @@ export interface ComparisonTableProps {
 }
 
 /**
+ * Generate a unique key for a comparison that handles duplicate deployment names
+ * across different namespaces
+ */
+function getComparisonKey(comparison: WorkloadComparison): string {
+  // Create a unique key from workload_id + all cluster:namespace pairs
+  const namespaces = Object.entries(comparison.deployments)
+    .map(([cluster, dep]) => `${cluster}:${dep.namespace}`)
+    .sort()
+    .join('|')
+  return `${comparison.workload_id}::${namespaces}`
+}
+
+/**
  * Main comparison table showing deployments side-by-side across clusters
  */
 export function ComparisonTable({
@@ -66,7 +79,7 @@ export function ComparisonTable({
         <TableBody>
           {filteredComparisons.map((comparison) => (
             <DeploymentRow
-              key={comparison.workload_id}
+              key={getComparisonKey(comparison)}
               comparison={comparison}
               clusters={clusters}
             />
