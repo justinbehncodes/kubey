@@ -1,7 +1,8 @@
 env/*.env
 api/kubey-server.exe
 api/main.exe
-
+**.*.exe
+api/data/*
 # Claude Code configuration
 .claude/
 

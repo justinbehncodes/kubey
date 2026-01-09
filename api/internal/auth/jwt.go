@@ -10,8 +10,14 @@ import (
 )
 
 var (
-	ErrInvalidToken = errors.New("invalid token")
-	ErrExpiredToken = errors.New("token has expired")
+	ErrInvalidToken         = errors.New("invalid token")
+	ErrExpiredToken         = errors.New("token has expired")
+	ErrUserDisabled         = errors.New("user account is disabled")
+	ErrInvalidCredentials   = errors.New("invalid email or password")
+	ErrEmailExists          = errors.New("email already exists")
+	ErrSetupAlreadyComplete = errors.New("setup already complete")
+	ErrDomainNotAllowed     = errors.New("email domain not allowed")
+	ErrInviteRequired       = errors.New("invite required to sign up")
 )
 
 // Claims represents the JWT claims

@@ -1,4 +1,4 @@
-import { User, Settings, LogOut } from 'lucide-react'
+import { User, Settings, LogOut, Shield } from 'lucide-react'
 import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useClickOutside } from '@/hooks/useClickOutside'
@@ -26,10 +26,17 @@ export default function UserMenu() {
     navigate('/settings')
   }
 
+  const handleAdmin = () => {
+    setIsOpen(false)
+    navigate('/admin')
+  }
+
   const handleLogout = async () => {
     setIsOpen(false)
     await logout()
   }
+
+  const isAdmin = user?.role === 'admin'
 
   // Get user display info
   const displayName = user?.name || 'User'
@@ -63,6 +70,16 @@ export default function UserMenu() {
           )}
           <div className="my-1 h-px bg-border" />
 
+          {isAdmin && (
+            <button
+              onClick={handleAdmin}
+              className="relative flex w-full cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground text-foreground"
+            >
+              <Shield className="mr-2 h-4 w-4" />
+              Admin Panel
+            </button>
+          )}
+
           <button
             onClick={handleSettings}
             className="relative flex w-full cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground text-foreground"
@@ -71,7 +88,7 @@ export default function UserMenu() {
             Settings
           </button>
 
-          {mode === 'multi' && (
+          {mode !== 'single' && (
             <>
               <div className="my-1 h-px bg-border" />
               <button

@@ -39,10 +39,50 @@ export async function logout(): Promise<void> {
   })
 }
 
+export interface LoginResponse {
+  user: User
+  accessToken: string
+  expiresAt: string
+}
+
+export async function loginWithPassword(email: string, password: string): Promise<LoginResponse> {
+  const response = await fetch(`${AUTH_BASE}/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ email, password }),
+  })
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ error: 'Login failed' }))
+    throw new Error(error.error || 'Login failed')
+  }
+  return response.json()
+}
+
 export function getGitHubLoginUrl(): string {
   return `${AUTH_BASE}/login/github`
 }
 
 export function getGoogleLoginUrl(): string {
   return `${AUTH_BASE}/login/google`
+}
+
+export interface SetupRequest {
+  email: string
+  name: string
+  password: string
+}
+
+export async function setupFirstAdmin(data: SetupRequest): Promise<LoginResponse> {
+  const response = await fetch(`${AUTH_BASE}/setup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(data),
+  })
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ error: 'Setup failed' }))
+    throw new Error(error.error || 'Setup failed')
+  }
+  return response.json()
 }

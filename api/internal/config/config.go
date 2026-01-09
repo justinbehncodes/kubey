@@ -21,10 +21,11 @@ type ApiConfig struct {
 	RequestIDHeader  string
 
 	// Auth
-	AuthMode        string // "single" or "multi"
+	AuthMode        string // "single", "shared", or "hybrid"
 	JWTSecret       string
 	AccessDuration  time.Duration
 	RefreshDuration time.Duration
+	AdminEmail      string // Pre-defined admin email (optional)
 
 	// OAuth
 	GitHubClientID     string
@@ -64,6 +65,7 @@ func LoadApi() *ApiConfig {
 		JWTSecret:       getEnv("JWT_SECRET", ""),
 		AccessDuration:  getDurationEnv("ACCESS_DURATION", 15*time.Minute),
 		RefreshDuration: getDurationEnv("REFRESH_DURATION", 7*24*time.Hour),
+		AdminEmail:      getEnv("ADMIN_EMAIL", ""),
 
 		// OAuth
 		GitHubClientID:     getEnv("GITHUB_CLIENT_ID", ""),

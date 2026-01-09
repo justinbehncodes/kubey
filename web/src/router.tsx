@@ -5,7 +5,8 @@ import { ComparisonPage } from './pages/ComparisonPage'
 import { ClusterDetailPage } from './pages/ClusterDetailPage'
 import NotFoundPage from './pages/NotFoundPage'
 import SettingsPage from './pages/SettingsPage'
-import { LoginPage, ProtectedRoute, AuthCallback } from './components/auth'
+import AdminPage from './pages/AdminPage'
+import { LoginPage, ProtectedRoute, AuthCallback, SetupPage } from './components/auth'
 
 export const router = createBrowserRouter([
   {
@@ -16,6 +17,10 @@ export const router = createBrowserRouter([
       {
         path: 'login',
         element: <LoginPage />
+      },
+      {
+        path: 'setup',
+        element: <SetupPage />
       },
       {
         path: 'auth/callback/:provider',
@@ -44,6 +49,10 @@ export const router = createBrowserRouter([
           {
             path: 'settings',
             element: <SettingsPage />
+          },
+          {
+            path: 'admin',
+            element: <AdminPage />
           },
         ],
       },

@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -12,7 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"kubey/api/internal/auth"
 	"kubey/api/internal/config"
-	// "kubey/api/internal/database"
+	"kubey/api/internal/database"
 	"kubey/api/internal/middlewares/logging"
 	"kubey/api/internal/middlewares/recovery"
 	"kubey/api/internal/middlewares/request"
@@ -22,16 +24,67 @@ import (
 )
 
 func main() {
+	// Command-line flags
+	authMode := flag.String("mode", "", "Auth mode: single, shared, or hybrid (overrides AUTH_MODE env)")
+	port := flag.String("port", "", "Server port (overrides PORT env)")
+	adminEmail := flag.String("admin-email", "", "Admin email address (overrides ADMIN_EMAIL env)")
+	showHelp := flag.Bool("help", false, "Show help message")
+	flag.Parse()
+
+	if *showHelp {
+		fmt.Println("Kubey Server - Kubernetes Cluster Management")
+		fmt.Println()
+		fmt.Println("Usage: kubey-server [options]")
+		fmt.Println()
+		fmt.Println("Options:")
+		fmt.Println("  -mode string")
+		fmt.Println("        Auth mode: single, shared, or hybrid")
+		fmt.Println("        - single: No authentication, local admin user (default)")
+		fmt.Println("        - shared: OAuth required, admin manages all clusters")
+		fmt.Println("        - hybrid: OAuth required, admin + personal clusters")
+		fmt.Println("  -port string")
+		fmt.Println("        Server port (default: 8080)")
+		fmt.Println("  -admin-email string")
+		fmt.Println("        Pre-define admin by email (first OAuth user with this email becomes admin)")
+		fmt.Println("  -help")
+		fmt.Println("        Show this help message")
+		fmt.Println()
+		fmt.Println("Environment Variables:")
+		fmt.Println("  AUTH_MODE         - Same as -mode flag")
+		fmt.Println("  PORT              - Same as -port flag")
+		fmt.Println("  ADMIN_EMAIL       - Same as -admin-email flag")
+		fmt.Println("  GITHUB_CLIENT_ID  - GitHub OAuth client ID")
+		fmt.Println("  GITHUB_SECRET     - GitHub OAuth client secret")
+		fmt.Println("  GOOGLE_CLIENT_ID  - Google OAuth client ID")
+		fmt.Println("  GOOGLE_SECRET     - Google OAuth client secret")
+		fmt.Println("  JWT_SECRET        - Secret for JWT tokens")
+		fmt.Println("  KUBECONFIG        - Path to kubeconfig file")
+		fmt.Println()
+		fmt.Println("Examples:")
+		fmt.Println("  kubey-server -mode single")
+		fmt.Println("  kubey-server -mode shared -port 3000")
+		fmt.Println("  kubey-server -mode hybrid -admin-email admin@company.com")
+		os.Exit(0)
+	}
+
 	cfg := config.LoadApi()
 
-	// TEMPORARY: Database and auth disabled (requires CGO/gcc for SQLite)
-	// TODO: Install gcc or use pure Go SQLite to enable auth features
+	// Override config with command-line flags
+	if *authMode != "" {
+		cfg.AuthMode = *authMode
+	}
+	if *port != "" {
+		cfg.Port = *port
+	}
+	if *adminEmail != "" {
+		cfg.AdminEmail = *adminEmail
+	}
 
 	// Initialize database
-	// if err := database.Init(cfg.DatabasePath); err != nil {
-	// 	log.Fatalf("Failed to initialize database: %v", err)
-	// }
-	// defer database.Close()
+	if err := database.Init(cfg.DatabasePath); err != nil {
+		log.Fatalf("Failed to initialize database: %v", err)
+	}
+	defer database.Close()
 
 	// Initialize auth service
 	authConfig := &auth.Config{
@@ -44,6 +97,7 @@ func main() {
 		GoogleClientID:   cfg.GoogleClientID,
 		GoogleSecret:     cfg.GoogleClientSecret,
 		OAuthCallbackURL: cfg.OAuthCallbackURL,
+		AdminEmail:       cfg.AdminEmail,
 	}
 
 	// Generate JWT secret if not provided (for development)
@@ -53,11 +107,31 @@ func main() {
 	}
 
 	authService := auth.NewService(authConfig)
-	log.Println("Warning: Running without database - auth features disabled!")
 
-	// Initialize Kubernetes client
+	// Initialize Kubernetes client (non-fatal - clusters can be added via UI)
 	if err := kubernetes.InitClient(cfg.KubeConfig); err != nil {
-		log.Fatalf("Failed to initialize Kubernetes client: %v", err)
+		log.Printf("Kubernetes client initialization: %v (clusters can be added via the admin panel)", err)
+	}
+
+	// Register mounted kubeconfig clusters as shared clusters in the database
+	if contexts := kubernetes.GetAllContexts(); len(contexts) > 0 {
+		kubeconfigRepo := database.NewKubeconfigRepository()
+
+		// Clean up any stale mounted clusters first
+		removed, err := kubeconfigRepo.CleanupMountedClusters(contexts)
+		if err != nil {
+			log.Printf("Warning: failed to cleanup stale mounted clusters: %v", err)
+		} else if removed > 0 {
+			log.Printf("Removed %d stale mounted cluster entries", removed)
+		}
+
+		// Register new clusters
+		registered, err := kubeconfigRepo.RegisterMountedClusters(contexts, "kubeconfig")
+		if err != nil {
+			log.Printf("Warning: failed to register mounted clusters: %v", err)
+		} else if registered > 0 {
+			log.Printf("Registered %d clusters from mounted kubeconfig as shared clusters", registered)
+		}
 	}
 
 	if cfg.Environment == "production" {
@@ -109,7 +183,10 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("Server starting on %s:%s", cfg.Host, cfg.Port)
+		log.Printf("Server starting on %s:%s (auth mode: %s)", cfg.Host, cfg.Port, cfg.AuthMode)
+		if cfg.AuthMode != "single" {
+			log.Printf("OAuth providers: GitHub=%v, Google=%v", cfg.GitHubClientID != "", cfg.GoogleClientID != "")
+		}
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("Server failed to start: %v", err)
 		}

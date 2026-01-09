@@ -12,7 +12,7 @@ export async function listKubeconfigs(): Promise<Kubeconfig[]> {
   return response.json()
 }
 
-export async function uploadKubeconfig(data: KubeconfigUploadRequest): Promise<Kubeconfig> {
+export async function uploadKubeconfig(data: KubeconfigUploadRequest & { shared?: boolean }): Promise<Kubeconfig> {
   const response = await fetch(API_BASE, {
     method: 'POST',
     credentials: 'include',
@@ -28,11 +28,11 @@ export async function uploadKubeconfig(data: KubeconfigUploadRequest): Promise<K
   return response.json()
 }
 
-export async function uploadKubeconfigFile(file: File, name?: string): Promise<Kubeconfig> {
+export async function uploadKubeconfigFile(file: File, shared: boolean = false): Promise<Kubeconfig> {
   const formData = new FormData()
   formData.append('file', file)
-  if (name) {
-    formData.append('name', name)
+  if (shared) {
+    formData.append('shared', 'true')
   }
 
   const response = await fetch(API_BASE, {

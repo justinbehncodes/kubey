@@ -20,15 +20,28 @@ import (
 var clusterManager *ClusterManager
 
 // InitClient initializes the Kubernetes ClusterManager for multi-cluster support
+// Returns nil error even if no clusters are available (clusters can be added via admin panel)
 func InitClient(kubeconfig string) error {
 	var err error
 	clusterManager, err = InitClusterManager(kubeconfig)
 	if err != nil {
-		return fmt.Errorf("failed to initialize cluster manager: %v", err)
+		// Initialize empty cluster manager if no kubeconfig is available
+		log.Printf("No kubeconfig available: %v", err)
+		clusterManager = InitEmptyClusterManager()
+		log.Printf("Kubernetes ClusterManager initialized with 0 clusters (clusters can be added via admin panel)")
+		return fmt.Errorf("no kubeconfig available: %v", err)
 	}
 
 	log.Printf("Kubernetes ClusterManager initialized with %d clusters", len(clusterManager.ListClusters()))
 	return nil
+}
+
+// EnsureClusterManager ensures the cluster manager exists (creates empty if not)
+func EnsureClusterManager() *ClusterManager {
+	if clusterManager == nil {
+		clusterManager = InitEmptyClusterManager()
+	}
+	return clusterManager
 }
 
 // GetClusterManager returns the global ClusterManager instance
@@ -36,16 +49,24 @@ func GetClusterManager() *ClusterManager {
 	return clusterManager
 }
 
+// GetAllContexts returns all context names from the loaded kubeconfig
+func GetAllContexts() []string {
+	if clusterManager == nil {
+		return []string{}
+	}
+	return clusterManager.ListClusters()
+}
+
 // GetClusters returns all clusters from all contexts in the kubeconfig (loaded in parallel)
 func GetClusters() ([]models.KubeCluster, error) {
 	if clusterManager == nil {
-		return nil, fmt.Errorf("kubernetes client not initialized")
+		return []models.KubeCluster{}, nil
 	}
 
 	contextNames := clusterManager.ListClusters()
 
 	if len(contextNames) == 0 {
-		return nil, fmt.Errorf("no clusters available in cluster manager")
+		return []models.KubeCluster{}, nil
 	}
 
 	// Process all contexts in parallel using goroutines

@@ -4,6 +4,8 @@ export interface User {
   name: string
   avatarUrl?: string
   provider: 'github' | 'google' | 'local'
+  role: 'admin' | 'user'
+  isEnabled: boolean
 }
 
 export interface AuthState {
@@ -13,13 +15,14 @@ export interface AuthState {
   mode: AuthMode
 }
 
-export type AuthMode = 'single' | 'multi'
+export type AuthMode = 'single' | 'multi' | 'shared' | 'hybrid'
 
 export interface AuthModeResponse {
   mode: AuthMode
   providers?: string[]
   enabledGitHub?: boolean
   enabledGoogle?: boolean
+  needsSetup?: boolean
 }
 
 export interface AuthTokens {
