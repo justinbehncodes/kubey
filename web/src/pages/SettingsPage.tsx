@@ -1,13 +1,15 @@
 import { useEffect, useState, useRef } from 'react'
-import { Upload, Trash2, Check, X, FileText, AlertCircle } from 'lucide-react'
+import { Upload, Trash2, Check, X, FileText, AlertCircle, Sun, Moon, Monitor } from 'lucide-react'
 import DefaultLayout from '@/components/layout/DefaultLayout'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
+import { useTheme } from '@/components/theme-provider'
 import type { Kubeconfig } from '@/types/kubeconfig'
 import * as kubeconfigService from '@/services/kubeconfig/kubeconfigService'
 
 export default function SettingsPage() {
   const { user, mode } = useAuth()
+  const { theme, setTheme } = useTheme()
   const [kubeconfigs, setKubeconfigs] = useState<Kubeconfig[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -111,11 +113,11 @@ export default function SettingsPage() {
   return (
     <DefaultLayout>
       <div className="container mx-auto max-w-4xl p-6">
-        <h1 className="mb-6 text-2xl font-bold">Settings</h1>
+        <h1 className="mb-6 text-2xl font-bold text-foreground">Settings</h1>
 
         {/* User Info Section */}
         <section className="mb-8 rounded-lg border bg-card p-6">
-          <h2 className="mb-4 text-lg font-semibold">Account</h2>
+          <h2 className="mb-4 text-lg font-semibold text-foreground">Account</h2>
           <div className="flex items-center gap-4">
             {user?.avatarUrl ? (
               <img
@@ -124,12 +126,12 @@ export default function SettingsPage() {
                 className="h-16 w-16 rounded-full"
               />
             ) : (
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted text-2xl font-bold">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted text-2xl font-bold text-foreground">
                 {user?.name?.[0]?.toUpperCase() || 'U'}
               </div>
             )}
             <div>
-              <div className="text-lg font-medium">{user?.name || 'User'}</div>
+              <div className="text-lg font-medium text-foreground">{user?.name || 'User'}</div>
               {user?.email && (
                 <div className="text-sm text-muted-foreground">{user.email}</div>
               )}
@@ -141,9 +143,46 @@ export default function SettingsPage() {
           </div>
         </section>
 
+        {/* Appearance Section */}
+        <section className="mb-8 rounded-lg border bg-card p-6">
+          <h2 className="mb-4 text-lg font-semibold text-foreground">Appearance</h2>
+          <p className="mb-4 text-sm text-muted-foreground">
+            Choose your preferred theme for the application.
+          </p>
+          <div className="flex gap-3">
+            <button
+              onClick={() => setTheme('light')}
+              className={`flex flex-col items-center gap-2 rounded-lg border p-4 transition-colors hover:bg-muted ${
+                theme === 'light' ? 'border-primary bg-primary/5' : 'border-border'
+              }`}
+            >
+              <Sun className="h-6 w-6 text-foreground" />
+              <span className="text-sm font-medium text-foreground">Light</span>
+            </button>
+            <button
+              onClick={() => setTheme('dark')}
+              className={`flex flex-col items-center gap-2 rounded-lg border p-4 transition-colors hover:bg-muted ${
+                theme === 'dark' ? 'border-primary bg-primary/5' : 'border-border'
+              }`}
+            >
+              <Moon className="h-6 w-6 text-foreground" />
+              <span className="text-sm font-medium text-foreground">Dark</span>
+            </button>
+            <button
+              onClick={() => setTheme('system')}
+              className={`flex flex-col items-center gap-2 rounded-lg border p-4 transition-colors hover:bg-muted ${
+                theme === 'system' ? 'border-primary bg-primary/5' : 'border-border'
+              }`}
+            >
+              <Monitor className="h-6 w-6 text-foreground" />
+              <span className="text-sm font-medium text-foreground">System</span>
+            </button>
+          </div>
+        </section>
+
         {/* Kubeconfig Management Section */}
         <section className="rounded-lg border bg-card p-6">
-          <h2 className="mb-4 text-lg font-semibold">Kubernetes Configurations</h2>
+          <h2 className="mb-4 text-lg font-semibold text-foreground">Kubernetes Configurations</h2>
           <p className="mb-6 text-sm text-muted-foreground">
             Upload your kubeconfig files to connect to Kubernetes clusters.
             Your configurations are encrypted at rest.
@@ -203,17 +242,17 @@ export default function SettingsPage() {
             ) : (
               <div className="space-y-4">
                 <div>
-                  <label className="mb-1 block text-sm font-medium">Name</label>
+                  <label className="mb-1 block text-sm font-medium text-foreground">Name</label>
                   <input
                     type="text"
                     value={pasteName}
                     onChange={e => setPasteName(e.target.value)}
                     placeholder="My Cluster Config"
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-sm font-medium">
+                  <label className="mb-1 block text-sm font-medium text-foreground">
                     Kubeconfig YAML
                   </label>
                   <textarea
@@ -221,7 +260,7 @@ export default function SettingsPage() {
                     onChange={e => setPasteContent(e.target.value)}
                     placeholder="Paste your kubeconfig YAML here..."
                     rows={10}
-                    className="w-full rounded-md border bg-background px-3 py-2 font-mono text-sm"
+                    className="w-full rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                   />
                 </div>
                 <Button
@@ -254,7 +293,7 @@ export default function SettingsPage() {
                 >
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">{config.name}</span>
+                      <span className="font-medium text-foreground">{config.name}</span>
                       {config.isActive ? (
                         <span className="rounded-full bg-green-500/10 px-2 py-0.5 text-xs font-medium text-green-500">
                           Active

@@ -6,6 +6,7 @@ interface AuthContextValue extends AuthState {
   login: (provider: 'github' | 'google') => void
   logout: () => Promise<void>
   refreshUser: () => Promise<void>
+  needsSetup: boolean
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
@@ -21,6 +22,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     isLoading: true,
     mode: 'single',
   })
+  const [needsSetup, setNeedsSetup] = useState(false)
 
   useEffect(() => {
     initAuth()
@@ -31,6 +33,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
       // First, get the auth mode
       const modeResponse = await authService.getAuthMode()
       const mode: AuthMode = modeResponse.mode
+
+      // Check if initial setup is needed
+      if (modeResponse.needsSetup) {
+        setNeedsSetup(true)
+        setState({
+          user: null,
+          isAuthenticated: false,
+          isLoading: false,
+          mode,
+        })
+        return
+      }
 
       if (mode === 'single') {
         // Single-user mode: auto-authenticate as local user
@@ -45,7 +59,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         } catch {
           // Even in single-user mode, we might not have a user yet
           setState({
-            user: { id: 'local', name: 'Local User', email: '', provider: 'local' },
+            user: { id: 'local', name: 'Local User', email: '', provider: 'local', role: 'admin', isEnabled: true },
             isAuthenticated: true,
             isLoading: false,
             mode: 'single',
@@ -59,14 +73,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
             user,
             isAuthenticated: true,
             isLoading: false,
-            mode: 'multi',
+            mode,
           })
         } catch {
           setState({
             user: null,
             isAuthenticated: false,
             isLoading: false,
-            mode: 'multi',
+            mode,
           })
         }
       }
@@ -123,7 +137,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }
 
   return (
-    <AuthContext.Provider value={{ ...state, login, logout, refreshUser }}>
+    <AuthContext.Provider value={{ ...state, login, logout, refreshUser, needsSetup }}>
       {children}
     </AuthContext.Provider>
   )

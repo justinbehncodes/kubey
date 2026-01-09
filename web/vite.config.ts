@@ -20,6 +20,11 @@ export default defineConfig(({ mode }) => {
           secure: false,
           target: `http://${env.API_HOST}:${env.API_PORT}`,
         },
+        '/auth': {
+          changeOrigin: true,
+          secure: false,
+          target: `http://${env.API_HOST}:${env.API_PORT}`,
+        },
       },
     },
   }

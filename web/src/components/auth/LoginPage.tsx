@@ -1,17 +1,25 @@
 import { useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
-import { getAuthMode } from '@/services/auth/authService'
+import { getAuthMode, loginWithPassword } from '@/services/auth/authService'
 import { Button } from '@/components/ui/button'
-import { Github } from 'lucide-react'
+import { Github, Mail, Eye, EyeOff, Sun, Moon } from 'lucide-react'
+import { useTheme } from 'next-themes'
 
 export default function LoginPage() {
-  const { isAuthenticated, isLoading, mode, login } = useAuth()
+  const navigate = useNavigate()
+  const { isAuthenticated, isLoading, mode, login, refreshUser, needsSetup } = useAuth()
+  const { theme, setTheme } = useTheme()
   const [providers, setProviders] = useState<{ github: boolean; google: boolean }>({
     github: false,
     google: false,
   })
   const [error, setError] = useState<string | null>(null)
+  const [showLocalLogin, setShowLocalLogin] = useState(false)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     // Check for error in URL params
@@ -30,6 +38,11 @@ export default function LoginPage() {
     })
   }, [])
 
+  // If setup is needed, redirect to setup page
+  if (needsSetup) {
+    return <Navigate to="/setup" replace />
+  }
+
   // If in single-user mode or already authenticated, redirect to home
   if (mode === 'single' || isAuthenticated) {
     return <Navigate to="/home" replace />
@@ -37,17 +50,48 @@ export default function LoginPage() {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center">
+      <div className="flex h-screen items-center justify-center bg-background">
         <div className="text-muted-foreground">Loading...</div>
       </div>
     )
   }
 
+  const handleLocalLogin = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setIsSubmitting(true)
+
+    try {
+      await loginWithPassword(email, password)
+      await refreshUser()
+      navigate('/home')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Login failed')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const hasOAuthProviders = providers.github || providers.google
+
+  const toggleTheme = () => {
+    setTheme(theme === 'dark' ? 'light' : 'dark')
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="w-full max-w-md space-y-8 rounded-lg border bg-card p-8 shadow-lg">
+    <div className="relative flex min-h-screen items-center justify-center bg-background">
+      {/* Theme toggle */}
+      <button
+        onClick={toggleTheme}
+        className="absolute right-4 top-4 rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+        title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+      >
+        {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+      </button>
+
+      <div className="w-full max-w-md space-y-8 rounded-lg border border-border bg-card p-8 shadow-lg">
         <div className="text-center">
-          <h1 className="text-3xl font-bold tracking-tight">Kubey</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Kubey</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Sign in to manage your Kubernetes clusters
           </p>
@@ -59,36 +103,119 @@ export default function LoginPage() {
           </div>
         )}
 
-        <div className="space-y-4">
-          {providers.github && (
+        {!showLocalLogin ? (
+          <div className="space-y-4">
+            {providers.github && (
+              <Button
+                variant="outline"
+                className="w-full border-border text-foreground hover:bg-muted"
+                onClick={() => login('github')}
+              >
+                <Github className="mr-2 h-5 w-5" />
+                Continue with GitHub
+              </Button>
+            )}
+
+            {providers.google && (
+              <Button
+                variant="outline"
+                className="w-full border-border text-foreground hover:bg-muted"
+                onClick={() => login('google')}
+              >
+                <GoogleIcon className="mr-2 h-5 w-5" />
+                Continue with Google
+              </Button>
+            )}
+
+            {hasOAuthProviders && (
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-card px-2 text-muted-foreground">Or</span>
+                </div>
+              </div>
+            )}
+
             <Button
               variant="outline"
-              className="w-full"
-              onClick={() => login('github')}
+              className="w-full border-border text-foreground hover:bg-muted"
+              onClick={() => setShowLocalLogin(true)}
             >
-              <Github className="mr-2 h-5 w-5" />
-              Continue with GitHub
+              <Mail className="mr-2 h-5 w-5" />
+              Sign in with Email
             </Button>
-          )}
+          </div>
+        ) : (
+          <form onSubmit={handleLocalLogin} className="space-y-4">
+            <div>
+              <label htmlFor="email" className="block text-sm font-medium text-foreground">
+                Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                required
+                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
 
-          {providers.google && (
+            <div>
+              <label htmlFor="password" className="block text-sm font-medium text-foreground">
+                Password
+              </label>
+              <div className="relative mt-1">
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  required
+                  minLength={6}
+                  className="w-full rounded-md border border-border bg-background px-3 py-2 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? 'Signing in...' : 'Sign in'}
+            </Button>
+
             <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => login('google')}
+              type="button"
+              variant="ghost"
+              className="w-full text-foreground"
+              onClick={() => {
+                setShowLocalLogin(false)
+                setError(null)
+              }}
             >
-              <GoogleIcon className="mr-2 h-5 w-5" />
-              Continue with Google
+              Back to other options
             </Button>
-          )}
+          </form>
+        )}
 
-          {!providers.github && !providers.google && (
-            <p className="text-center text-sm text-muted-foreground">
-              No authentication providers configured.
-              Please contact your administrator.
-            </p>
-          )}
-        </div>
+        <p className="text-center text-xs text-muted-foreground">
+          Need an account?{' '}
+          <a
+            href="mailto:admin@example.com?subject=Kubey%20Account%20Request"
+            className="text-primary underline hover:no-underline"
+          >
+            Contact your administrator
+          </a>
+        </p>
       </div>
     </div>
   )

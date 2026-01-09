@@ -260,6 +260,129 @@ func (cm *ClusterManager) GetClusterData(contextName string) (*models.KubeCluste
 	return getClusterData(contextName, clientset)
 }
 
+// InitEmptyClusterManager creates an empty ClusterManager with no clusters
+// This is used when no kubeconfig is available at startup
+func InitEmptyClusterManager() *ClusterManager {
+	return &ClusterManager{
+		clients:        make(map[string]*kubernetes.Clientset),
+		configs:        make(map[string]*rest.Config),
+		allContexts:    []string{},
+		failedContexts: make(map[string]error),
+		kubeconfigPath: "",
+	}
+}
+
+// LoadFromContent loads kubeconfig from raw YAML bytes
+// sourceName is used for logging purposes to identify the source
+func (cm *ClusterManager) LoadFromContent(content []byte, sourceName string) error {
+	// Parse the kubeconfig content
+	config, err := clientcmd.Load(content)
+	if err != nil {
+		return fmt.Errorf("failed to parse kubeconfig: %v", err)
+	}
+
+	if len(config.Contexts) == 0 {
+		return fmt.Errorf("no contexts found in kubeconfig")
+	}
+
+	// Process each context
+	successCount := 0
+	for contextName := range config.Contexts {
+		// Skip if already loaded
+		if _, exists := cm.clients[contextName]; exists {
+			log.Printf("  Skipping context '%s' (already loaded)", contextName)
+			continue
+		}
+
+		// Build client config from the parsed kubeconfig
+		clientConfig := clientcmd.NewDefaultClientConfig(*config, &clientcmd.ConfigOverrides{
+			CurrentContext: contextName,
+		})
+		restConfig, err := clientConfig.ClientConfig()
+		if err != nil {
+			log.Printf("✗ Failed to build config for context '%s': %v", contextName, err)
+			cm.failedContexts[contextName] = fmt.Errorf("failed to build config: %v", err)
+			continue
+		}
+
+		// Create clientset with a reasonable timeout
+		restConfig.Timeout = 5 * time.Second
+		clientset, err := kubernetes.NewForConfig(restConfig)
+		if err != nil {
+			log.Printf("✗ Failed to create clientset for context '%s': %v", contextName, err)
+			cm.failedContexts[contextName] = fmt.Errorf("failed to create clientset: %v", err)
+			continue
+		}
+
+		// Test connectivity with a quick server version check
+		_, err = clientset.Discovery().ServerVersion()
+		if err != nil {
+			log.Printf("✗ Failed to connect to context '%s': %v", contextName, err)
+			cm.failedContexts[contextName] = fmt.Errorf("failed to connect: %v", err)
+			continue
+		}
+
+		// Successfully connected
+		cm.clients[contextName] = clientset
+		cm.configs[contextName] = restConfig
+		cm.allContexts = append(cm.allContexts, contextName)
+		successCount++
+
+		// Initialize metrics client for this cluster
+		metricsManager := GetMetricsManager()
+		if err := metricsManager.InitMetricsClient(contextName, restConfig); err != nil {
+			log.Printf("  Note: Metrics client init failed for '%s': %v", contextName, err)
+		}
+
+		// Set first successful cluster as default
+		if cm.defaultCluster == "" {
+			cm.defaultCluster = contextName
+		}
+
+		log.Printf("✓ Loaded context '%s' from %s", contextName, sourceName)
+	}
+
+	if successCount == 0 {
+		return fmt.Errorf("failed to connect to any cluster contexts in %s", sourceName)
+	}
+
+	log.Printf("Loaded %d contexts from %s", successCount, sourceName)
+	return nil
+}
+
+// RemoveContext removes a context from the manager
+func (cm *ClusterManager) RemoveContext(contextName string) {
+	delete(cm.clients, contextName)
+	delete(cm.configs, contextName)
+	delete(cm.failedContexts, contextName)
+
+	// Remove from allContexts slice
+	for i, name := range cm.allContexts {
+		if name == contextName {
+			cm.allContexts = append(cm.allContexts[:i], cm.allContexts[i+1:]...)
+			break
+		}
+	}
+
+	// Update default cluster if needed
+	if cm.defaultCluster == contextName {
+		cm.defaultCluster = ""
+		if len(cm.clients) > 0 {
+			for name := range cm.clients {
+				cm.defaultCluster = name
+				break
+			}
+		}
+	}
+
+	log.Printf("Removed context '%s' from cluster manager", contextName)
+}
+
+// GetConnectedCount returns the number of successfully connected clusters
+func (cm *ClusterManager) GetConnectedCount() int {
+	return len(cm.clients)
+}
+
 // GetClusterDataLightweight returns minimal cluster info for a specific context
 // This is used by the GetClusters endpoint for listing multiple clusters
 // If the cluster is offline (failed during init), returns a cluster with offline status

@@ -1,13 +1,14 @@
 # =============================================================================
 # Stage 1: Build Frontend
 # =============================================================================
-FROM node:20-alpine AS frontend-builder
+FROM node:20 AS frontend-builder
 
 WORKDIR /app/web
 
 # Install dependencies
 COPY web/package*.json ./
-RUN npm ci
+RUN npm ci && \
+    npm install @rollup/rollup-linux-x64-gnu lightningcss-linux-x64-gnu @tailwindcss/oxide-linux-x64-gnu --no-save
 
 # Copy source and build
 COPY web/ ./
@@ -16,10 +17,7 @@ RUN npm run build
 # =============================================================================
 # Stage 2: Build Backend
 # =============================================================================
-FROM golang:1.23-alpine AS backend-builder
-
-# Install build dependencies for CGO (required for SQLite)
-RUN apk add --no-cache gcc musl-dev sqlite-dev
+FROM golang:1.24-alpine AS backend-builder
 
 WORKDIR /app
 
@@ -27,9 +25,9 @@ WORKDIR /app
 COPY api/go.mod api/go.sum ./
 RUN go mod download
 
-# Copy source and build
+# Copy source and build (CGO disabled - using pure Go SQLite)
 COPY api/ ./
-RUN CGO_ENABLED=1 GOOS=linux go build -ldflags="-w -s" -o kubey-server ./cmd/api/main.go
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o kubey-server ./cmd/api/main.go
 
 # =============================================================================
 # Stage 3: Runtime
@@ -37,7 +35,7 @@ RUN CGO_ENABLED=1 GOOS=linux go build -ldflags="-w -s" -o kubey-server ./cmd/api
 FROM alpine:3.19
 
 # Install runtime dependencies
-RUN apk add --no-cache ca-certificates sqlite-libs tzdata
+RUN apk add --no-cache ca-certificates tzdata
 
 # Create non-root user
 RUN addgroup -g 1000 kubey && \

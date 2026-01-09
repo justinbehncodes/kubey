@@ -1,16 +1,11 @@
 import { Hexagon, Home, GitCompare } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import SearchBar from '../../ui/SearchBar'
 import ThemeToggle from '../../ui/ThemeToggle'
 import UserMenu from '../../ui/UserMenu'
 import { cn } from '@/lib/utils'
 
 export default function Header() {
   const location = useLocation()
-
-  const handleSearch = (_query: string) => {
-    // TODO: Implement search functionality
-  }
 
   const navItems = [
     { path: '/home', label: 'Home', icon: Home },
@@ -52,12 +47,8 @@ export default function Header() {
           </nav>
         </div>
 
-        {/* Right side: Search Bar, Theme Toggle and User Menu */}
-        <div className="flex items-center space-x-1 sm:space-x-2 flex-1 justify-end ml-2 sm:ml-4 md:ml-8 lg:ml-16">
-          <SearchBar
-            placeholder="Type / to search"
-            onSearch={handleSearch}
-          />
+        {/* Right side: Theme Toggle and User Menu */}
+        <div className="flex items-center space-x-1 sm:space-x-2">
           <ThemeToggle />
           <UserMenu />
         </div>

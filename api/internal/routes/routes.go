@@ -5,6 +5,7 @@ import (
 	"kubey/api/internal/config"
 	"kubey/api/internal/crypto"
 	"kubey/api/internal/handlers"
+	"kubey/api/internal/handlers/admin"
 	authHandlers "kubey/api/internal/handlers/auth"
 	"kubey/api/internal/handlers/clusters"
 	"kubey/api/internal/handlers/comparison"
@@ -45,6 +46,8 @@ func Setup(router *gin.Engine, cfg *config.ApiConfig, authService *auth.Service)
 	// Auth routes (only in multi-user mode, but endpoints exist for API consistency)
 	authGroup := router.Group("/auth")
 	{
+		authGroup.POST("/setup", authHandler.Setup)   // Initial setup (create first admin)
+		authGroup.POST("/login", authHandler.Login)   // Local email/password login
 		authGroup.GET("/login/github", authHandler.GitHubLogin)
 		authGroup.GET("/login/google", authHandler.GoogleLogin)
 		authGroup.GET("/callback/github", authHandler.GitHubCallback)
@@ -97,6 +100,31 @@ func Setup(router *gin.Engine, cfg *config.ApiConfig, authService *auth.Service)
 			compareGroup.GET("/deployments", comparison.CompareDeployments)
 			compareGroup.DELETE("/cache", comparison.ClearCache)
 			compareGroup.GET("/cache/stats", comparison.GetCacheStats)
+		}
+
+		// Admin endpoints (require admin role)
+		adminHandler := admin.NewHandler(authService)
+		adminGroup := api.Group("/admin")
+		adminGroup.Use(authMiddleware.RequireAuth())
+		adminGroup.Use(authMiddleware.RequireAdmin())
+		{
+			// User management
+			adminGroup.GET("/users", adminHandler.ListUsers)
+			adminGroup.POST("/users", adminHandler.CreateUser)
+			adminGroup.PATCH("/users/:id", adminHandler.UpdateUser)
+			adminGroup.DELETE("/users/:id", adminHandler.DeleteUser)
+
+			// Cluster management
+			adminGroup.GET("/clusters", adminHandler.ListClusters)
+			adminGroup.PATCH("/clusters/:id", adminHandler.UpdateCluster)
+			adminGroup.DELETE("/clusters/:id", adminHandler.DeleteCluster)
+
+			// Admin stats
+			adminGroup.GET("/stats", adminHandler.GetStats)
+
+			// Settings management
+			adminGroup.GET("/settings", adminHandler.GetSettings)
+			adminGroup.PATCH("/settings", adminHandler.UpdateSettings)
 		}
 	}
 }

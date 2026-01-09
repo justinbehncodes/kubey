@@ -38,10 +38,12 @@ func (m *Middleware) RequireAuth() gin.HandlerFunc {
 		if m.service.GetMode() == AuthModeSingle {
 			// When running without database, create a mock local user
 			mockUser := &database.User{
-				ID:       "local",
-				Email:    "local@kubey",
-				Name:     "Local User",
-				Provider: "local",
+				ID:        "local",
+				Email:     "local@kubey",
+				Name:      "Local User",
+				Provider:  "local",
+				Role:      "admin",
+				IsEnabled: true,
 			}
 			c.Set(ContextKeyUserID, mockUser.ID)
 			c.Set(ContextKeyUser, mockUser)
@@ -92,10 +94,12 @@ func (m *Middleware) OptionalAuth() gin.HandlerFunc {
 		if m.service.GetMode() == AuthModeSingle {
 			// When running without database, create a mock local user
 			mockUser := &database.User{
-				ID:       "local",
-				Email:    "local@kubey",
-				Name:     "Local User",
-				Provider: "local",
+				ID:        "local",
+				Email:     "local@kubey",
+				Name:      "Local User",
+				Provider:  "local",
+				Role:      "admin",
+				IsEnabled: true,
 			}
 			c.Set(ContextKeyUserID, mockUser.ID)
 			c.Set(ContextKeyUser, mockUser)
@@ -125,6 +129,23 @@ func (m *Middleware) OptionalAuth() gin.HandlerFunc {
 		c.Set(ContextKeyUserID, claims.UserID)
 		c.Set(ContextKeyUser, user)
 		c.Set(ContextKeyClaims, claims)
+		c.Next()
+	}
+}
+
+// RequireAdmin returns a middleware that requires admin role
+// Must be used after RequireAuth middleware
+func (m *Middleware) RequireAdmin() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		user := GetUser(c)
+		if user == nil {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+			return
+		}
+		if !user.IsAdmin() {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "admin access required"})
+			return
+		}
 		c.Next()
 	}
 }

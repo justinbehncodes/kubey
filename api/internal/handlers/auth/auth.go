@@ -31,15 +31,20 @@ type ModeResponse struct {
 	Providers      []string `json:"providers,omitempty"`
 	EnabledGitHub  bool     `json:"enabledGitHub,omitempty"`
 	EnabledGoogle  bool     `json:"enabledGoogle,omitempty"`
+	NeedsSetup     bool     `json:"needsSetup,omitempty"`
 }
 
 // GetMode returns the current authentication mode
 func (h *Handler) GetMode(c *gin.Context) {
+	mode := h.authService.GetMode()
 	response := ModeResponse{
-		Mode: string(h.authService.GetMode()),
+		Mode: string(mode),
 	}
 
-	if h.authService.GetMode() == auth.AuthModeMulti {
+	// Check if setup is needed (no users exist in multi-user mode)
+	if mode != auth.AuthModeSingle {
+		response.NeedsSetup = h.authService.NeedsSetup()
+
 		if h.authService.GetGitHubOAuth() != nil {
 			response.Providers = append(response.Providers, "github")
 			response.EnabledGitHub = true
@@ -207,6 +212,117 @@ func (h *Handler) GoogleCallback(c *gin.Context) {
 	c.Redirect(http.StatusTemporaryRedirect, "/")
 }
 
+// LoginRequest represents a local login request
+type LoginRequest struct {
+	Email    string `json:"email" binding:"required,email"`
+	Password string `json:"password" binding:"required,min=6"`
+}
+
+// SetupRequest represents the initial setup request
+type SetupRequest struct {
+	Email    string `json:"email" binding:"required,email"`
+	Name     string `json:"name" binding:"required"`
+	Password string `json:"password" binding:"required,min=6"`
+}
+
+// Setup creates the first admin user during initial setup
+func (h *Handler) Setup(c *gin.Context) {
+	// Only allow setup in multi-user modes
+	if h.authService.GetMode() == auth.AuthModeSingle {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "setup not available in single-user mode"})
+		return
+	}
+
+	var req SetupRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request: email, name, and password required"})
+		return
+	}
+
+	// Create the first admin user
+	user, err := h.authService.SetupFirstAdmin(req.Email, req.Name, req.Password)
+	if err != nil {
+		if err == auth.ErrSetupAlreadyComplete {
+			c.JSON(http.StatusConflict, gin.H{"error": "setup already complete"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create admin user"})
+		return
+	}
+
+	// Create session and log user in
+	tokens, err := h.authService.CreateSession(user, c.Request.UserAgent(), c.ClientIP())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create session"})
+		return
+	}
+
+	// Set cookies
+	h.setAuthCookies(c, tokens)
+
+	c.JSON(http.StatusCreated, gin.H{
+		"user": gin.H{
+			"id":        user.ID,
+			"email":     user.Email,
+			"name":      user.Name,
+			"avatarUrl": user.AvatarURL,
+			"provider":  user.Provider,
+			"role":      user.Role,
+			"isEnabled": user.IsEnabled,
+		},
+		"accessToken": tokens.AccessToken,
+		"expiresAt":   tokens.ExpiresAt,
+	})
+}
+
+// Login handles local authentication (email/password)
+func (h *Handler) Login(c *gin.Context) {
+	var req LoginRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request: email and password required"})
+		return
+	}
+
+	// Authenticate user
+	user, err := h.authService.LoginWithPassword(req.Email, req.Password)
+	if err != nil {
+		if err == auth.ErrInvalidCredentials {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid email or password"})
+			return
+		}
+		if err == auth.ErrUserDisabled {
+			c.JSON(http.StatusForbidden, gin.H{"error": "account is disabled"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "authentication failed"})
+		return
+	}
+
+	// Create session
+	tokens, err := h.authService.CreateSession(user, c.Request.UserAgent(), c.ClientIP())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create session"})
+		return
+	}
+
+	// Set cookies
+	h.setAuthCookies(c, tokens)
+
+	c.JSON(http.StatusOK, gin.H{
+		"user": gin.H{
+			"id":        user.ID,
+			"email":     user.Email,
+			"name":      user.Name,
+			"avatarUrl": user.AvatarURL,
+			"provider":  user.Provider,
+			"role":      user.Role,
+			"isEnabled": user.IsEnabled,
+		},
+		"accessToken": tokens.AccessToken,
+		"expiresAt":   tokens.ExpiresAt,
+	})
+}
+
 // Refresh refreshes the access token
 func (h *Handler) Refresh(c *gin.Context) {
 	sessionID, err := c.Cookie(auth.SessionIDCookie)
@@ -260,6 +376,8 @@ func (h *Handler) GetCurrentUser(c *gin.Context) {
 		"name":      user.Name,
 		"avatarUrl": user.AvatarURL,
 		"provider":  user.Provider,
+		"role":      user.Role,
+		"isEnabled": user.IsEnabled,
 	})
 }
 
