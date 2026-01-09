@@ -19,6 +19,19 @@ export interface ComparisonTableProps {
 }
 
 /**
+ * Generate a unique key for a comparison that handles duplicate deployment names
+ * across different namespaces
+ */
+function getComparisonKey(comparison: WorkloadComparison): string {
+  // Create a unique key from workload_id + all cluster:namespace pairs
+  const namespaces = Object.entries(comparison.deployments)
+    .map(([cluster, dep]) => `${cluster}:${dep.namespace}`)
+    .sort()
+    .join('|')
+  return `${comparison.workload_id}::${namespaces}`
+}
+
+/**
  * Main comparison table showing deployments side-by-side across clusters
  */
 export function ComparisonTable({
@@ -66,7 +79,7 @@ export function ComparisonTable({
         <TableBody>
           {filteredComparisons.map((comparison) => (
             <DeploymentRow
-              key={comparison.workload_id}
+              key={getComparisonKey(comparison)}
               comparison={comparison}
               clusters={clusters}
             />
@@ -207,16 +220,17 @@ function ClusterDeploymentCell({
     <div className="flex flex-col gap-2.5">
       {/* Namespace badge */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <Badge
-          variant="secondary"
-          className={cn(
-            "text-xs font-medium",
-            hasNamespaceDifference && "ring-1 ring-orange-500/50"
-          )}
-          title={hasNamespaceDifference ? `Namespace varies across clusters (${uniqueNamespaces.join(', ')})` : undefined}
-        >
-          {deployment.namespace}
-        </Badge>
+        <div title={hasNamespaceDifference ? `Namespace varies across clusters (${uniqueNamespaces.join(', ')})` : undefined}>
+          <Badge
+            variant="secondary"
+            className={cn(
+              "text-xs font-medium",
+              hasNamespaceDifference && "ring-1 ring-orange-500/50"
+            )}
+          >
+            {deployment.namespace}
+          </Badge>
+        </div>
       </div>
 
       {/* Variant badges (region, environment) */}

@@ -3,7 +3,9 @@ package kubernetes
 import (
 	"context"
 	"fmt"
+	"io"
 	"log"
+	"strings"
 	"time"
 
 	"kubey/api/internal/models"
@@ -92,20 +94,29 @@ func GetClusters() ([]models.KubeCluster, error) {
 	return clusters, nil
 }
 
-// GetCluster returns a specific cluster by ID
+// GetCluster returns a specific cluster by ID with full namespace/deployment data
 func GetCluster(clusterID string) (*models.KubeCluster, error) {
-	clusters, err := GetClusters()
-	if err != nil {
-		return nil, err
+	if clusterManager == nil {
+		return nil, fmt.Errorf("kubernetes client not initialized")
 	}
 
-	for _, cluster := range clusters {
-		if cluster.ID == clusterID {
-			return &cluster, nil
+	// Extract context name from cluster ID (format: "context-{name}")
+	contextName := extractContextName(clusterID)
+
+	// Check if cluster exists
+	found := false
+	for _, name := range clusterManager.ListClusters() {
+		if name == contextName {
+			found = true
+			break
 		}
 	}
+	if !found {
+		return nil, nil // Cluster not found
+	}
 
-	return nil, nil
+	// Use full data fetch for single cluster detail view
+	return clusterManager.GetClusterData(contextName)
 }
 
 // GetClusterNodes returns nodes for a specific cluster
@@ -124,6 +135,11 @@ func GetClusterNodes(clusterID string) ([]models.KubeNode, error) {
 		return nil, fmt.Errorf("failed to list nodes: %v", err)
 	}
 
+	// Fetch node metrics (gracefully handles unavailable metrics-server)
+	contextName := extractContextName(clusterID)
+	metricsManager := GetMetricsManager()
+	nodeMetrics, _ := metricsManager.GetNodeMetrics(contextName)
+
 	var kubeNodes []models.KubeNode
 	for _, node := range nodes.Items {
 		kubeNode := models.KubeNode{
@@ -140,6 +156,14 @@ func GetClusterNodes(clusterID string) ([]models.KubeNode, error) {
 			Allocatable: getNodeCapacity(node.Status.Allocatable),
 			Conditions:  getNodeConditions(&node),
 		}
+
+		// Populate metrics if available
+		if nodeMetrics != nil {
+			if metrics, exists := nodeMetrics[node.Name]; exists {
+				kubeNode.Metrics = metrics
+			}
+		}
+
 		kubeNodes = append(kubeNodes, kubeNode)
 	}
 
@@ -162,6 +186,11 @@ func GetClusterPods(clusterID string) ([]models.KubePod, error) {
 		return nil, fmt.Errorf("failed to list pods: %v", err)
 	}
 
+	// Fetch pod metrics (gracefully handles unavailable metrics-server)
+	contextName := extractContextName(clusterID)
+	metricsManager := GetMetricsManager()
+	podMetrics, _ := metricsManager.GetPodMetrics(contextName)
+
 	var kubePods []models.KubePod
 	for _, pod := range pods.Items {
 		kubePod := models.KubePod{
@@ -176,7 +205,21 @@ func GetClusterPods(clusterID string) ([]models.KubePod, error) {
 			Status:       getPodStatus(&pod),
 		}
 
-		// Add containers with status
+		// Populate pod-level metrics if available
+		if podMetrics != nil {
+			podKey := fmt.Sprintf("%s/%s", pod.Namespace, pod.Name)
+			if metrics, exists := podMetrics[podKey]; exists {
+				kubePod.Metrics = metrics
+			}
+		}
+
+		// Get container-level metrics
+		var containerMetrics map[string]*models.ResourceMetrics
+		if metricsManager.IsMetricsAvailable(contextName) {
+			containerMetrics, _ = metricsManager.GetContainerMetrics(contextName, pod.Namespace, pod.Name)
+		}
+
+		// Add containers with status and metrics
 		for _, container := range pod.Spec.Containers {
 			containerStatus := getContainerStatus(&pod, container.Name)
 			kubeContainer := models.KubeContainer{
@@ -185,6 +228,19 @@ func GetClusterPods(clusterID string) ([]models.KubePod, error) {
 				Ready:  containerStatus.Ready,
 				Status: containerStatus.Status,
 			}
+
+			// Populate container metrics if available
+			if containerMetrics != nil {
+				if metrics, exists := containerMetrics[container.Name]; exists {
+					// Also populate resource requests/limits from pod spec
+					metrics.CPURequest = float64(container.Resources.Requests.Cpu().MilliValue())
+					metrics.MemoryRequest = container.Resources.Requests.Memory().Value()
+					metrics.CPULimit = float64(container.Resources.Limits.Cpu().MilliValue())
+					metrics.MemoryLimit = container.Resources.Limits.Memory().Value()
+					kubeContainer.Metrics = metrics
+				}
+			}
+
 			kubePod.Containers = append(kubePod.Containers, kubeContainer)
 		}
 
@@ -332,6 +388,13 @@ func getClusterNamespaces(cs *kubernetes.Clientset) ([]models.KubeNamespace, err
 
 		var deployments []models.KubeDeployment
 		for _, deployment := range deploymentList.Items {
+			// Extract container images for template field
+			var images []string
+			for _, container := range deployment.Spec.Template.Spec.Containers {
+				images = append(images, fmt.Sprintf("image: %s", container.Image))
+			}
+			templateStr := strings.Join(images, ", ")
+
 			deployments = append(deployments, models.KubeDeployment{
 				Name:              deployment.Name,
 				Namespace:         deployment.Namespace,
@@ -339,7 +402,7 @@ func getClusterNamespaces(cs *kubernetes.Clientset) ([]models.KubeNamespace, err
 				ReadyReplicas:     deployment.Status.ReadyReplicas,
 				AvailableReplicas: deployment.Status.AvailableReplicas,
 				Selector:          fmt.Sprintf("%v", deployment.Spec.Selector.MatchLabels),
-				Template:          deployment.Spec.Template.Name,
+				Template:          templateStr,
 				Strategy:          string(deployment.Spec.Strategy.Type),
 				Role:              getDeploymentRole(&deployment),
 				Labels:            deployment.Labels,
@@ -435,7 +498,9 @@ func getClusterDataLightweight(contextName string, cs *kubernetes.Clientset) (*m
 	}
 
 	// Get quick counts without loading full data
-	// Node count
+	// Node count - also build node list for metrics calculation
+	var kubeNodes []models.KubeNode
+	var totalPodCapacity int
 	nodes, err := cs.CoreV1().Nodes().List(ctx, metav1.ListOptions{Limit: 1000})
 	if err == nil {
 		cluster.Summary.TotalNodes = len(nodes.Items)
@@ -443,8 +508,19 @@ func getClusterDataLightweight(contextName string, cs *kubernetes.Clientset) (*m
 			if isNodeReady(&node) {
 				cluster.Summary.ReadyNodes++
 			}
+			// Build minimal node info for metrics calculation
+			kubeNodes = append(kubeNodes, models.KubeNode{
+				Name:        node.Name,
+				Capacity:    getNodeCapacity(node.Status.Capacity),
+				Allocatable: getNodeCapacity(node.Status.Allocatable),
+			})
+			// Sum pod capacity from allocatable (not capacity, as allocatable is what's actually available)
+			if pods := node.Status.Allocatable.Pods(); pods != nil {
+				totalPodCapacity += int(pods.Value())
+			}
 		}
 	}
+	cluster.Summary.PodCapacity = totalPodCapacity
 
 	// Namespace count
 	namespaces, err := cs.CoreV1().Namespaces().List(ctx, metav1.ListOptions{})
@@ -475,6 +551,18 @@ func getClusterDataLightweight(contextName string, cs *kubernetes.Clientset) (*m
 	services, err := cs.CoreV1().Services("").List(ctx, metav1.ListOptions{Limit: 1000})
 	if err == nil {
 		cluster.Summary.TotalServices = len(services.Items)
+	}
+
+	// Calculate real utilization from metrics
+	metricsManager := GetMetricsManager()
+	cpuPercent, memPercent, metricsAvailable := metricsManager.CalculateClusterUtilization(contextName, kubeNodes)
+	cluster.Summary.CPUUtilization = cpuPercent
+	cluster.Summary.MemoryUtilization = memPercent
+	cluster.Summary.MetricsAvailable = metricsAvailable
+
+	// Calculate pod utilization
+	if cluster.Summary.PodCapacity > 0 {
+		cluster.Summary.PodUtilization = (float64(cluster.Summary.TotalPods) / float64(cluster.Summary.PodCapacity)) * 100
 	}
 
 	return cluster, nil
@@ -547,9 +635,15 @@ func getControlPlaneNodes(cs *kubernetes.Clientset) ([]models.KubeNode, error) {
 	var controlPlaneNodes []models.KubeNode
 	for _, node := range nodes.Items {
 		controlPlaneNodes = append(controlPlaneNodes, models.KubeNode{
-			Kubelet: node.Status.NodeInfo.KubeletVersion,
-			Runtime: node.Status.NodeInfo.ContainerRuntimeVersion,
-			Role:    "control-plane",
+			Name:        node.Name,
+			Kubelet:     node.Status.NodeInfo.KubeletVersion,
+			Runtime:     node.Status.NodeInfo.ContainerRuntimeVersion,
+			Role:        "control-plane",
+			Capacity:    getNodeCapacity(node.Status.Capacity),
+			Allocatable: getNodeCapacity(node.Status.Allocatable),
+			Labels:      node.Labels,
+			Status:      getNodeStatus(&node),
+			CreatedAt:   node.CreationTimestamp.Time,
 		})
 	}
 
@@ -571,9 +665,15 @@ func getWorkerNodes(cs *kubernetes.Clientset) ([]models.KubeNode, error) {
 		}
 
 		workerNodes = append(workerNodes, models.KubeNode{
-			Kubelet: node.Status.NodeInfo.KubeletVersion,
-			Runtime: node.Status.NodeInfo.ContainerRuntimeVersion,
-			Role:    "worker",
+			Name:        node.Name,
+			Kubelet:     node.Status.NodeInfo.KubeletVersion,
+			Runtime:     node.Status.NodeInfo.ContainerRuntimeVersion,
+			Role:        "worker",
+			Capacity:    getNodeCapacity(node.Status.Capacity),
+			Allocatable: getNodeCapacity(node.Status.Allocatable),
+			Labels:      node.Labels,
+			Status:      getNodeStatus(&node),
+			CreatedAt:   node.CreationTimestamp.Time,
 		})
 	}
 
@@ -858,9 +958,148 @@ func calculateClusterSummary(cluster *models.KubeCluster) models.ClusterSummary 
 		}
 	}
 
-	// Calculate utilization (placeholder values - real implementation would use metrics)
-	summary.CPUUtilization = 45.5    // percentage
-	summary.MemoryUtilization = 62.3 // percentage
+	// Calculate real utilization from metrics
+	contextName := extractContextName(cluster.ID)
+	metricsManager := GetMetricsManager()
+
+	// Combine all nodes for utilization calculation
+	allNodes := append(cluster.Nodes, cluster.ControlPlane.Nodes...)
+	cpuPercent, memPercent, metricsAvailable := metricsManager.CalculateClusterUtilization(contextName, allNodes)
+
+	summary.CPUUtilization = cpuPercent
+	summary.MemoryUtilization = memPercent
+	summary.MetricsAvailable = metricsAvailable
+
+	// Calculate pod capacity from node allocatable
+	for _, node := range allNodes {
+		podCapacity := parsePodCapacity(node.Allocatable.Pods)
+		summary.PodCapacity += podCapacity
+	}
+
+	// Calculate pod utilization
+	if summary.PodCapacity > 0 {
+		summary.PodUtilization = (float64(summary.TotalPods) / float64(summary.PodCapacity)) * 100
+	}
 
 	return summary
+}
+
+// extractContextName extracts the context name from a cluster ID
+// Handles legacy format "context-{contextName}" and direct context names
+func extractContextName(clusterID string) string {
+	if len(clusterID) > 8 && clusterID[:8] == "context-" {
+		return clusterID[8:]
+	}
+	return clusterID
+}
+
+// parsePodCapacity parses pod capacity string to int
+// Examples: "110" -> 110
+func parsePodCapacity(pods string) int {
+	if pods == "" {
+		return 0
+	}
+	var capacity int
+	fmt.Sscanf(pods, "%d", &capacity)
+	return capacity
+}
+
+// GetPodLogs fetches logs for a specific pod
+func GetPodLogs(clusterID, namespace, podName, container string, tailLines int64) (string, error) {
+	if clusterManager == nil {
+		return "", fmt.Errorf("kubernetes client not initialized")
+	}
+
+	clientset, err := clusterManager.GetClient(clusterID)
+	if err != nil {
+		return "", err
+	}
+
+	opts := &v1.PodLogOptions{}
+	if container != "" {
+		opts.Container = container
+	}
+	if tailLines > 0 {
+		opts.TailLines = &tailLines
+	}
+
+	req := clientset.CoreV1().Pods(namespace).GetLogs(podName, opts)
+	stream, err := req.Stream(context.TODO())
+	if err != nil {
+		return "", fmt.Errorf("failed to get logs stream: %v", err)
+	}
+	defer stream.Close()
+
+	// Read all logs into a buffer
+	buf := new(strings.Builder)
+	_, err = io.Copy(buf, stream)
+	if err != nil {
+		return "", fmt.Errorf("failed to read logs: %v", err)
+	}
+
+	return buf.String(), nil
+}
+
+// GetDeploymentPods fetches pods for a specific deployment
+func GetDeploymentPods(clusterID, namespace, deploymentName string) ([]models.KubePod, error) {
+	if clusterManager == nil {
+		return nil, fmt.Errorf("kubernetes client not initialized")
+	}
+
+	clientset, err := clusterManager.GetClient(clusterID)
+	if err != nil {
+		return nil, err
+	}
+
+	// First get the deployment to find its selector
+	deployment, err := clientset.AppsV1().Deployments(namespace).Get(context.TODO(), deploymentName, metav1.GetOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get deployment: %v", err)
+	}
+
+	// Build label selector from deployment's selector
+	var selectorParts []string
+	for key, value := range deployment.Spec.Selector.MatchLabels {
+		selectorParts = append(selectorParts, fmt.Sprintf("%s=%s", key, value))
+	}
+	labelSelector := strings.Join(selectorParts, ",")
+
+	// List pods matching the selector
+	pods, err := clientset.CoreV1().Pods(namespace).List(context.TODO(), metav1.ListOptions{
+		LabelSelector: labelSelector,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list pods: %v", err)
+	}
+
+	var kubePods []models.KubePod
+	for _, pod := range pods.Items {
+		kubePod := models.KubePod{
+			Name:         pod.Name,
+			Namespace:    pod.Namespace,
+			Role:         getPodRole(&pod),
+			IP:           pod.Status.PodIP,
+			Labels:       pod.Labels,
+			NodeName:     pod.Spec.NodeName,
+			CreatedAt:    pod.CreationTimestamp.Time,
+			RestartCount: getTotalRestartCount(&pod),
+			Status:       getPodStatus(&pod),
+		}
+
+		// Add containers
+		for _, container := range pod.Spec.Containers {
+			containerStatus := getContainerStatus(&pod, container.Name)
+			kubeContainer := models.KubeContainer{
+				Name:   container.Name,
+				Image:  container.Image,
+				Ready:  containerStatus.Ready,
+				Status: containerStatus.Status,
+			}
+			kubePod.Containers = append(kubePod.Containers, kubeContainer)
+		}
+
+		kubePods = append(kubePods, kubePod)
+	}
+
+	return kubePods, nil
 }

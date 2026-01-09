@@ -138,11 +138,14 @@ export interface ClusterSummary {
   runningPods: number
   pendingPods: number
   failedPods: number
+  podCapacity: number       // total pod slots across all nodes
+  podUtilization: number    // percentage of pods used
   totalNamespaces: number
   totalDeployments: number
   totalServices: number
   cpuUtilization: number    // percentage
   memoryUtilization: number // percentage
+  metricsAvailable?: boolean // indicates if metrics-server is available
 }
 
 export interface KubeCluster {

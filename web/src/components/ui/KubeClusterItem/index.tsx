@@ -1,4 +1,5 @@
 import { CardItem } from '@/components/ui'
+import { MetricsDisplay } from '@/components/ui/MetricsDisplay'
 import type { KubeCluster } from '@/types/kube'
 import { Server, Box, Package, Layers } from 'lucide-react'
 
@@ -6,12 +7,14 @@ interface KubeClusterItemProps {
   cluster: KubeCluster
   isSelected?: boolean
   onSelect?: (id: string, selected: boolean) => void
+  onClick?: (id: string) => void
 }
 
 export default function KubeClusterItem({
   cluster,
   isSelected = false,
-  onSelect
+  onSelect,
+  onClick
 }: KubeClusterItemProps) {
   // Use summary data if available, otherwise calculate from nodes/namespaces
   const totalPods = cluster.summary?.totalPods ?? cluster.nodes?.flatMap(n => n.pods || []).length ?? 0
@@ -79,6 +82,18 @@ export default function KubeClusterItem({
               ({healthyDeployments} healthy)
             </span>
           </div>
+          {/* Resource Utilization */}
+          <div className="pt-2 mt-2 border-t border-border">
+            <MetricsDisplay
+              cpuPercent={cluster.summary?.cpuUtilization}
+              memoryPercent={cluster.summary?.memoryUtilization}
+              podPercent={cluster.summary?.podUtilization}
+              podCount={cluster.summary?.totalPods}
+              podCapacity={cluster.summary?.podCapacity}
+              metricsAvailable={cluster.summary?.metricsAvailable}
+              variant="compact"
+            />
+          </div>
         </>
       )}
     </div>
@@ -96,7 +111,8 @@ export default function KubeClusterItem({
       title={title}
       description={description}
       isSelected={isSelected}
-      onSelect={handleSelect}
+      onSelect={onSelect ? handleSelect : undefined}
+      onClick={onClick}
     />
   )
 }

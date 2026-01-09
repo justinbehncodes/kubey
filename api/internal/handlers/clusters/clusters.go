@@ -2,6 +2,7 @@ package clusters
 
 import (
 	"net/http"
+	"strconv"
 
 	"kubey/api/internal/services/kubernetes"
 
@@ -116,4 +117,49 @@ func GetClusterNamespaces(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, namespaces)
+}
+
+// GetPodLogs returns logs for a specific pod
+func GetPodLogs(c *gin.Context) {
+	clusterID := c.Param("id")
+	namespace := c.Param("namespace")
+	podName := c.Param("podName")
+	container := c.Query("container")
+
+	// Parse tail lines (default 100)
+	tailLines := int64(100)
+	if tail := c.Query("tail"); tail != "" {
+		if parsed, err := strconv.ParseInt(tail, 10, 64); err == nil && parsed > 0 {
+			tailLines = parsed
+		}
+	}
+
+	logs, err := kubernetes.GetPodLogs(clusterID, namespace, podName, container, tailLines)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"logs": logs,
+	})
+}
+
+// GetDeploymentPods returns pods for a specific deployment
+func GetDeploymentPods(c *gin.Context) {
+	clusterID := c.Param("id")
+	namespace := c.Param("namespace")
+	deploymentName := c.Param("deploymentName")
+
+	pods, err := kubernetes.GetDeploymentPods(clusterID, namespace, deploymentName)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, pods)
 }

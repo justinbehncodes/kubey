@@ -1,16 +1,19 @@
 import { Check } from 'lucide-react'
+import { MetricsDisplay } from '@/components/ui/MetricsDisplay'
 import type { KubeCluster } from '@/types/kube'
 
 interface KubeClusterListItemProps {
   cluster: KubeCluster
   isSelected?: boolean
   onSelect?: (id: string, selected: boolean) => void
+  onClick?: (id: string) => void
 }
 
 export default function KubeClusterListItem({
   cluster,
   isSelected = false,
-  onSelect
+  onSelect,
+  onClick
 }: KubeClusterListItemProps) {
   // Use summary data if available, otherwise calculate from nodes/namespaces
   const totalPods = cluster.summary?.totalPods ?? cluster.nodes?.flatMap(n => n.pods || []).length ?? 0
@@ -26,7 +29,22 @@ export default function KubeClusterListItem({
   const isOffline = !cluster.status.ready
   const hasUnhealthyResources = healthyDeployments < totalDeployments
 
-  const handleSelect = () => {
+  const handleRowClick = (e: React.MouseEvent) => {
+    // Prevent any action on offline clusters
+    if (isOffline) return
+
+    // Don't navigate if clicking the checkbox area
+    const target = e.target as HTMLElement
+    if (target.closest('[data-checkbox]')) {
+      return
+    }
+
+    // Navigate on click (unless in selection mode without onClick)
+    onClick?.(cluster.id)
+  }
+
+  const handleCheckboxClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
     // Prevent selection of offline clusters
     if (isOffline) return
     onSelect?.(cluster.id, !isSelected)
@@ -37,20 +55,22 @@ export default function KubeClusterListItem({
       className={`flex items-center px-4 py-3 border rounded-lg transition-colors ${
         isOffline ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-muted/50'
       } ${
-        isSelected ? 'border-primary bg-primary/5' : 'border-border'
+        onSelect && isSelected ? 'border-primary bg-primary/5' : 'border-border'
       }`}
-      onClick={handleSelect}
+      onClick={handleRowClick}
     >
       {/* Checkbox */}
-      <div className="w-8 flex items-center">
-        <div className={`w-4 h-4 border rounded flex items-center justify-center transition-colors ${
-          isSelected
-            ? 'border-primary bg-primary text-primary-foreground'
-            : 'border-muted-foreground/30 bg-background'
-        }`}>
-          {isSelected && <Check className="w-3 h-3" />}
+      {onSelect && (
+        <div className="w-8 flex items-center" data-checkbox onClick={handleCheckboxClick}>
+          <div className={`w-4 h-4 border rounded flex items-center justify-center transition-colors ${
+            isSelected
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-muted-foreground/30 bg-background'
+          }`}>
+            {isSelected && <Check className="w-3 h-3" />}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Cluster Name */}
       <div className="flex-1 font-medium text-foreground truncate min-w-0">
@@ -82,6 +102,18 @@ export default function KubeClusterListItem({
           }`}>
             ({healthyDeployments} healthy)
           </span>
+        </div>
+        {/* Resource Utilization */}
+        <div className="w-44">
+          {!isOffline && (
+            <MetricsDisplay
+              cpuPercent={cluster.summary?.cpuUtilization}
+              memoryPercent={cluster.summary?.memoryUtilization}
+              podPercent={cluster.summary?.podUtilization}
+              metricsAvailable={cluster.summary?.metricsAvailable}
+              variant="badge"
+            />
+          )}
         </div>
       </div>
 

@@ -1,5 +1,4 @@
 import { Check } from 'lucide-react'
-import { useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 
 interface CardItemProps {
@@ -9,40 +8,55 @@ interface CardItemProps {
   imageUrl?: string
   isSelected?: boolean
   onSelect?: (id: string, selected: boolean) => void
+  onClick?: (id: string) => void
 }
 
-export default function CardItem({ 
-  id, 
-  title, 
-  description, 
-  imageUrl, 
-  isSelected = false, 
-  onSelect 
+export default function CardItem({
+  id,
+  title,
+  description,
+  imageUrl,
+  isSelected = false,
+  onSelect,
+  onClick
 }: CardItemProps) {
-  const [selected, setSelected] = useState(isSelected)
+  const handleCardClick = (e: React.MouseEvent) => {
+    // Don't navigate if clicking the checkbox area
+    const target = e.target as HTMLElement
+    if (target.closest('[data-checkbox]')) {
+      return
+    }
+    // Navigate on card click
+    onClick?.(id)
+  }
 
-  const handleClick = () => {
-    const newSelected = !selected
-    setSelected(newSelected)
-    onSelect?.(id, newSelected)
+  const handleCheckboxClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    onSelect?.(id, !isSelected)
   }
 
   return (
     <Card
-      onClick={handleClick}
+      onClick={handleCardClick}
       className={`relative group cursor-pointer rounded-lg border transition-all duration-200 hover:shadow-md hover:scale-105 hover:z-10 ${
-        selected
+        onSelect && isSelected
           ? 'border-primary bg-primary/5 shadow-sm'
           : 'border-border hover:border-primary/50'
       }`}
     >
-      <div className={`absolute top-3 right-3 flex h-6 w-6 items-center justify-center rounded-full border transition-all ${
-        selected
-          ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-muted-foreground/30 bg-background group-hover:border-primary/50'
-      }`}>
-        {selected && <Check className="h-3 w-3" />}
-      </div>
+      {onSelect && (
+        <div
+          data-checkbox
+          onClick={handleCheckboxClick}
+          className={`absolute top-3 right-3 flex h-6 w-6 items-center justify-center rounded-full border transition-all cursor-pointer ${
+            isSelected
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-muted-foreground/30 bg-background group-hover:border-primary/50'
+          }`}
+        >
+          {isSelected && <Check className="h-3 w-3" />}
+        </div>
+      )}
 
       <CardContent className="p-4">
         {imageUrl ? (
@@ -69,9 +83,11 @@ export default function CardItem({
         </div>
       </CardContent>
 
-      <div className={`absolute inset-0 rounded-lg ring-2 ring-primary transition-opacity pointer-events-none ${
-        selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-50'
-      }`} />
+      {onSelect && (
+        <div className={`absolute inset-0 rounded-lg ring-2 ring-primary transition-opacity pointer-events-none ${
+          isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-50'
+        }`} />
+      )}
     </Card>
   )
 }

@@ -1,20 +1,21 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { KubeClusterList } from "@/containers"
-import { ComparisonBanner, ViewToggle } from "@/components/ui"
+import { ViewToggle } from "@/components/ui"
 import { DefaultLayout } from "@/components/layout"
 import { useKeydownShortcut } from '@/hooks/useKeydownShortcut'
-import { getClusters, ApiError } from '@/services'
+import { getClusters, isApiError } from '@/services'
 import type { KubeCluster } from '@/types/kube'
 
 export default function HomePage() {
-  const [selectedClusters, setSelectedClusters] = useState<string[]>([])
+  const navigate = useNavigate()
   const [view, setView] = useState<'card' | 'list'>('card')
   const [clusters, setClusters] = useState<KubeCluster[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const handleSelectionChange = (selectedIds: string[]) => {
-    setSelectedClusters(selectedIds)
+  const handleClusterClick = (id: string) => {
+    navigate(`/cluster/${id}`)
   }
 
   // Fetch clusters from API
@@ -26,7 +27,7 @@ export default function HomePage() {
         const data = await getClusters()
         setClusters(data)
       } catch (err) {
-        if (err instanceof ApiError) {
+        if (isApiError(err)) {
           setError(err.message)
         } else if (err instanceof Error) {
           setError(err.message)
@@ -65,8 +66,6 @@ export default function HomePage() {
           <ViewToggle view={view} onViewChange={setView} />
         </div>
 
-        <ComparisonBanner selectedItems={selectedClusters} />
-
         {loading && (
           <div className="flex justify-center items-center py-12">
             <div className="text-muted-foreground">Loading clusters...</div>
@@ -90,8 +89,7 @@ export default function HomePage() {
         {!loading && !error && (
           <KubeClusterList
             clusters={clusters}
-            selectedClusters={selectedClusters}
-            onSelectionChange={handleSelectionChange}
+            onClusterClick={handleClusterClick}
             view={view}
             emptyMessage="No clusters available"
           />

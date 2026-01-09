@@ -8,8 +8,7 @@ import { cn } from '@/lib/utils'
 export default function Header() {
   const location = useLocation()
 
-  const handleSearch = (query: string) => {
-    console.log('Search query:', query)
+  const handleSearch = (_query: string) => {
     // TODO: Implement search functionality
   }
 

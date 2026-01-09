@@ -117,6 +117,12 @@ func InitClusterManager(kubeconfig string) (*ClusterManager, error) {
 		cm.configs[contextName] = contextConfig
 		successCount++
 
+		// Initialize metrics client for this cluster
+		metricsManager := GetMetricsManager()
+		if err := metricsManager.InitMetricsClient(contextName, contextConfig); err != nil {
+			log.Printf("  Note: Metrics client init failed for '%s': %v", contextName, err)
+		}
+
 		// Set first successful cluster as default
 		if cm.defaultCluster == "" {
 			cm.defaultCluster = contextName

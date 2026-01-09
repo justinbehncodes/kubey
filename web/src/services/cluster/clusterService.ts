@@ -1,4 +1,4 @@
-import type { KubeCluster } from '@/types/kube'
+import type { KubeCluster, KubePod } from '@/types/kube'
 
 // Use empty string since Vite proxy will handle the API calls
 const API_BASE_URL = import.meta.env.VITE_API_URL || ''
@@ -61,6 +61,42 @@ export const getClusterServices = (id: string) => fetchApi(`/api/clusters/${id}/
 export const getClusterDeployments = (id: string) => fetchApi(`/api/clusters/${id}/deployments`)
 
 export const getClusterNamespaces = (id: string) => fetchApi(`/api/clusters/${id}/namespaces`)
+
+// Pod logs response type
+export interface PodLogsResponse {
+  logs: string
+}
+
+// Get logs for a specific pod
+export interface GetPodLogsParams {
+  container?: string
+  tail?: number
+}
+
+export const getPodLogs = async (
+  clusterId: string,
+  namespace: string,
+  podName: string,
+  params?: GetPodLogsParams
+): Promise<string> => {
+  const searchParams = new URLSearchParams()
+  if (params?.container) searchParams.set('container', params.container)
+  if (params?.tail) searchParams.set('tail', params.tail.toString())
+
+  const queryString = searchParams.toString()
+  const url = `/api/clusters/${clusterId}/pods/${namespace}/${podName}/logs${queryString ? `?${queryString}` : ''}`
+
+  const response = await fetchApi<PodLogsResponse>(url)
+  return response.logs
+}
+
+// Get pods for a specific deployment
+export const getDeploymentPods = (
+  clusterId: string,
+  namespace: string,
+  deploymentName: string
+): Promise<KubePod[]> =>
+  fetchApi<KubePod[]>(`/api/clusters/${clusterId}/deployments/${namespace}/${deploymentName}/pods`)
 
 // Export ApiError constructor for convenience
 export const ApiError = createApiError

@@ -170,9 +170,12 @@ type ClusterSummary struct {
 	RunningPods       int     `json:"runningPods"`
 	PendingPods       int     `json:"pendingPods"`
 	FailedPods        int     `json:"failedPods"`
+	PodCapacity       int     `json:"podCapacity"`       // total pod slots across all nodes
+	PodUtilization    float64 `json:"podUtilization"`    // percentage of pods used
 	TotalNamespaces   int     `json:"totalNamespaces"`
 	TotalDeployments  int     `json:"totalDeployments"`
 	TotalServices     int     `json:"totalServices"`
 	CPUUtilization    float64 `json:"cpuUtilization"`    // percentage
 	MemoryUtilization float64 `json:"memoryUtilization"` // percentage
+	MetricsAvailable  bool    `json:"metricsAvailable"`  // indicates if metrics-server is available
 }

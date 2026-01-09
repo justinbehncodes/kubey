@@ -22,18 +22,22 @@ interface CardListProps {
   }
 }
 
+const EMPTY_ARRAY: string[] = []
+
 export default function CardList({
   items,
-  selectedItems = [],
+  selectedItems,
   onSelectionChange,
   emptyMessage = "No items available",
 }: CardListProps) {
-  const [internalSelection, setInternalSelection] = useState<string[]>(selectedItems)
+  // Use stable empty array reference to prevent infinite re-renders
+  const selection = selectedItems ?? EMPTY_ARRAY
+  const [internalSelection, setInternalSelection] = useState<string[]>(selection)
 
   // Sync with external selectedItems prop
   useEffect(() => {
-    setInternalSelection(selectedItems)
-  }, [selectedItems])
+    setInternalSelection(selection)
+  }, [selection])
 
   const handleItemSelect = (id: string, selected: boolean) => {
     const newSelection = selected
