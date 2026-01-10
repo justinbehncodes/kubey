@@ -10,16 +10,25 @@ import (
 	"kubey/api/internal/handlers/clusters"
 	"kubey/api/internal/handlers/comparison"
 	"kubey/api/internal/handlers/kubeconfig"
+	licenseHandlers "kubey/api/internal/handlers/license"
+	"kubey/api/internal/services/license"
 
 	"github.com/gin-gonic/gin"
 )
 
 func Setup(router *gin.Engine, cfg *config.ApiConfig, authService *auth.Service) {
+	// Create license service
+	licenseService := license.NewService(cfg)
+
 	// Create auth middleware
 	authMiddleware := auth.NewMiddleware(authService)
 
+	// Create license middleware
+	licenseMiddleware := auth.NewLicenseMiddleware(licenseService)
+
 	// Create handlers
 	authHandler := authHandlers.NewHandler(authService, cfg)
+	licenseHandler := licenseHandlers.NewHandler(licenseService)
 
 	// Encryption key for kubeconfig
 	var encryptionKey []byte
@@ -35,7 +44,7 @@ func Setup(router *gin.Engine, cfg *config.ApiConfig, authService *auth.Service)
 		// Generate a random key for development (not persisted!)
 		encryptionKey, _ = crypto.GenerateRandomKey()
 	}
-	kubeconfigHandler := kubeconfig.NewHandler(encryptionKey)
+	kubeconfigHandler := kubeconfig.NewHandler(encryptionKey, licenseService)
 
 	// Public routes
 	router.GET("/health", handlers.Health)
@@ -46,12 +55,19 @@ func Setup(router *gin.Engine, cfg *config.ApiConfig, authService *auth.Service)
 	// Auth routes (only in multi-user mode, but endpoints exist for API consistency)
 	authGroup := router.Group("/auth")
 	{
-		authGroup.POST("/setup", authHandler.Setup)   // Initial setup (create first admin)
-		authGroup.POST("/login", authHandler.Login)   // Local email/password login
-		authGroup.GET("/login/github", authHandler.GitHubLogin)
-		authGroup.GET("/login/google", authHandler.GoogleLogin)
+		authGroup.POST("/setup", authHandler.Setup) // Initial setup (create first admin)
+		authGroup.POST("/login", authHandler.Login) // Local email/password login
+
+		// OAuth routes - require oauth feature
+		authGroup.GET("/login/github",
+			licenseMiddleware.RequireFeature("oauth"),
+			authHandler.GitHubLogin)
+		authGroup.GET("/login/google",
+			licenseMiddleware.RequireFeature("oauth"),
+			authHandler.GoogleLogin)
 		authGroup.GET("/callback/github", authHandler.GitHubCallback)
 		authGroup.GET("/callback/google", authHandler.GoogleCallback)
+
 		authGroup.POST("/refresh", authHandler.Refresh)
 		authGroup.POST("/logout", authMiddleware.RequireAuth(), authHandler.Logout)
 	}
@@ -59,6 +75,11 @@ func Setup(router *gin.Engine, cfg *config.ApiConfig, authService *auth.Service)
 	// API routes
 	api := router.Group("/api")
 	{
+		// License info (public - returns current tier info)
+		api.GET("/license", licenseHandler.GetLicense)
+		api.GET("/license/features", licenseHandler.GetFeatures)
+		api.GET("/license/features/:feature", licenseHandler.CheckFeature)
+
 		// Current user (protected)
 		api.GET("/me", authMiddleware.RequireAuth(), authHandler.GetCurrentUser)
 
@@ -102,11 +123,12 @@ func Setup(router *gin.Engine, cfg *config.ApiConfig, authService *auth.Service)
 			compareGroup.GET("/cache/stats", comparison.GetCacheStats)
 		}
 
-		// Admin endpoints (require admin role)
+		// Admin endpoints (require admin role and admin_panel feature)
 		adminHandler := admin.NewHandler(authService)
 		adminGroup := api.Group("/admin")
 		adminGroup.Use(authMiddleware.RequireAuth())
 		adminGroup.Use(authMiddleware.RequireAdmin())
+		adminGroup.Use(licenseMiddleware.RequireFeature("admin_panel"))
 		{
 			// User management
 			adminGroup.GET("/users", adminHandler.ListUsers)
