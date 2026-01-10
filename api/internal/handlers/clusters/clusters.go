@@ -4,12 +4,14 @@ import (
 	"net/http"
 	"strconv"
 
+	"kubey/api/internal/database"
+	"kubey/api/internal/models"
 	"kubey/api/internal/services/kubernetes"
 
 	"github.com/gin-gonic/gin"
 )
 
-// GetClusters returns all clusters
+// GetClusters returns all active clusters
 func GetClusters(c *gin.Context) {
 	clusters, err := kubernetes.GetClusters()
 	if err != nil {
@@ -19,7 +21,42 @@ func GetClusters(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, clusters)
+	// Get active contexts from database to filter results
+	activeContexts, err := getActiveContextsFromDB()
+	if err != nil {
+		// If we can't get DB info, return all clusters (backward compatibility)
+		c.JSON(http.StatusOK, clusters)
+		return
+	}
+
+	// Filter clusters to only include active ones
+	var activeClusters []models.KubeCluster
+	for _, cluster := range clusters {
+		if activeContexts[cluster.Name] {
+			activeClusters = append(activeClusters, cluster)
+		}
+	}
+
+	c.JSON(http.StatusOK, activeClusters)
+}
+
+// getActiveContextsFromDB returns a map of context names that are active in the database
+func getActiveContextsFromDB() (map[string]bool, error) {
+	repo := database.NewKubeconfigRepository()
+	kubeconfigs, err := repo.ListAll()
+	if err != nil {
+		return nil, err
+	}
+
+	activeContexts := make(map[string]bool)
+	for _, kc := range kubeconfigs {
+		if kc.IsActive {
+			// The cluster name in the API matches the context name stored in the kubeconfig
+			activeContexts[kc.Name] = true
+		}
+	}
+
+	return activeContexts, nil
 }
 
 // GetCluster returns a specific cluster by ID

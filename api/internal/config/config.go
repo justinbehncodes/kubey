@@ -45,6 +45,9 @@ type ApiConfig struct {
 
 	// In-cluster
 	EnableInCluster bool
+
+	// License
+	LicenseKey string
 }
 
 func LoadApi() *ApiConfig {
@@ -85,6 +88,9 @@ func LoadApi() *ApiConfig {
 
 		// In-cluster
 		EnableInCluster: getBoolEnv("ENABLE_IN_CLUSTER", true),
+
+		// License
+		LicenseKey: getEnv("LICENSE_KEY", ""),
 	}
 
 	return config

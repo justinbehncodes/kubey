@@ -2,6 +2,7 @@ package kubeconfig
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -11,19 +12,22 @@ import (
 	"kubey/api/internal/auth"
 	"kubey/api/internal/crypto"
 	"kubey/api/internal/database"
+	"kubey/api/internal/services/license"
 )
 
 // Handler handles kubeconfig-related HTTP requests
 type Handler struct {
-	repo          *database.KubeconfigRepository
-	encryptionKey []byte
+	repo           *database.KubeconfigRepository
+	encryptionKey  []byte
+	licenseService *license.Service
 }
 
 // NewHandler creates a new kubeconfig handler
-func NewHandler(encryptionKey []byte) *Handler {
+func NewHandler(encryptionKey []byte, licenseService *license.Service) *Handler {
 	return &Handler{
-		repo:          database.NewKubeconfigRepository(),
-		encryptionKey: encryptionKey,
+		repo:           database.NewKubeconfigRepository(),
+		encryptionKey:  encryptionKey,
+		licenseService: licenseService,
 	}
 }
 
@@ -79,6 +83,22 @@ func (h *Handler) Upload(c *gin.Context) {
 	if userID == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
+	}
+
+	// Check cluster limit before allowing upload
+	if h.licenseService != nil {
+		currentCount := h.getCurrentClusterCount(userID)
+		limit := h.licenseService.GetClusterLimit()
+		if limit >= 0 && currentCount >= limit {
+			c.JSON(http.StatusForbidden, gin.H{
+				"error":           fmt.Sprintf("Cluster limit reached (%d/%d)", currentCount, limit),
+				"currentClusters": currentCount,
+				"maxClusters":     limit,
+				"currentTier":     h.licenseService.GetTier(),
+				"upgradeUrl":      "https://kubey.app/pricing",
+			})
+			return
+		}
 	}
 
 	var content string
@@ -363,4 +383,20 @@ func (h *Handler) GetAllDecryptedForUser(userID string) (map[string]string, erro
 	}
 
 	return result, nil
+}
+
+// getCurrentClusterCount returns the number of active kubeconfigs for a user
+func (h *Handler) getCurrentClusterCount(userID string) int {
+	metas, err := h.repo.ListMetaByUser(userID)
+	if err != nil {
+		return 0
+	}
+
+	count := 0
+	for _, meta := range metas {
+		if meta.IsActive {
+			count++
+		}
+	}
+	return count
 }

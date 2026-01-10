@@ -60,3 +60,35 @@ type Session struct {
 	UserAgent        string    `json:"userAgent,omitempty"`
 	IPAddress        string    `json:"ipAddress,omitempty"`
 }
+
+// License represents the current license state
+type License struct {
+	Tier        string    `json:"tier"`        // "free", "pro", "managed", "enterprise"
+	MaxClusters int       `json:"maxClusters"` // -1 for unlimited
+	Features    []string  `json:"features"`    // ["oauth", "admin_panel", "sso", "audit"]
+	ExpiresAt   time.Time `json:"expiresAt,omitempty"`
+	IsValid     bool      `json:"isValid"`
+	Message     string    `json:"message,omitempty"` // Status message (e.g., "License expires in 30 days")
+}
+
+// LicenseInfo is the full license info returned by the API
+type LicenseInfo struct {
+	License
+	CurrentClusters int `json:"currentClusters"`
+}
+
+// Feature constants
+const (
+	FeatureOAuth      = "oauth"
+	FeatureAdminPanel = "admin_panel"
+	FeatureSSO        = "sso"
+	FeatureAudit      = "audit"
+)
+
+// Tier constants
+const (
+	TierFree       = "free"
+	TierPro        = "pro"
+	TierManaged    = "managed"
+	TierEnterprise = "enterprise"
+)
