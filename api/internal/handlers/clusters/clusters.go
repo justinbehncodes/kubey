@@ -30,7 +30,7 @@ func GetClusters(c *gin.Context) {
 	}
 
 	// Filter clusters to only include active ones
-	var activeClusters []models.KubeCluster
+	activeClusters := make([]models.KubeCluster, 0)
 	for _, cluster := range clusters {
 		if activeContexts[cluster.Name] {
 			activeClusters = append(activeClusters, cluster)

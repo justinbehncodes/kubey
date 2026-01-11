@@ -1,12 +1,14 @@
 import { useEffect, useState, useRef } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Users, Database, Shield, Trash2, UserCheck, UserX, Globe, Lock, Plus, X, Eye, EyeOff, Upload, FileText, Settings, MailCheck, UserPlus } from 'lucide-react'
+import { Users, Database, Shield, Trash2, UserCheck, UserX, Globe, Lock, Plus, X, Eye, EyeOff, Upload, FileText, Settings, MailCheck, UserPlus, Key, CheckCircle2, AlertCircle, Crown } from 'lucide-react'
 import DefaultLayout from '@/components/layout/DefaultLayout'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
 import * as adminService from '@/services/admin/adminService'
 import * as kubeconfigService from '@/services/kubeconfig/kubeconfigService'
+import * as licenseService from '@/services/license/licenseService'
 import type { AdminUser, AdminCluster, AdminStats, AdminSettings } from '@/services/admin/adminService'
+import type { LicenseInfo } from '@/services/license/licenseService'
 
 type TabType = 'users' | 'clusters' | 'settings'
 
@@ -42,6 +44,9 @@ export default function AdminPage() {
   const [domainsInput, setDomainsInput] = useState('')
   const [isSavingSettings, setIsSavingSettings] = useState(false)
 
+  // License state
+  const [license, setLicense] = useState<LicenseInfo | null>(null)
+
   // Check if user is admin
   const isAdmin = user?.role === 'admin'
 
@@ -55,17 +60,19 @@ export default function AdminPage() {
     try {
       setIsLoading(true)
       setError(null)
-      const [statsData, usersData, clustersData, settingsData] = await Promise.all([
+      const [statsData, usersData, clustersData, settingsData, licenseData] = await Promise.all([
         adminService.getAdminStats(),
         adminService.listUsers(),
         adminService.listClusters(),
         adminService.getSettings(),
+        licenseService.getLicenseInfo(),
       ])
       setStats(statsData)
       setUsers(usersData)
       setClusters(clustersData)
       setSettings(settingsData)
       setDomainsInput(settingsData.allowedDomains.join(', '))
+      setLicense(licenseData)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load admin data')
     } finally {
@@ -733,6 +740,98 @@ export default function AdminPage() {
             {/* Settings Tab */}
             {activeTab === 'settings' && settings && (
               <div className="space-y-6">
+                {/* License Information */}
+                {license && (
+                  <div className="rounded-lg border bg-card p-6">
+                    <div className="mb-4 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <Key className="h-5 w-5 text-primary" />
+                        <div>
+                          <h3 className="text-lg font-semibold text-foreground">License</h3>
+                          <p className="text-sm text-muted-foreground">
+                            Current license status and tier information
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {license.isValid ? (
+                          <span className="flex items-center gap-1.5 rounded-full bg-green-500/10 px-3 py-1 text-sm font-medium text-green-600 dark:text-green-400">
+                            <CheckCircle2 className="h-4 w-4" />
+                            Valid
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-1.5 rounded-full bg-red-500/10 px-3 py-1 text-sm font-medium text-red-600 dark:text-red-400">
+                            <AlertCircle className="h-4 w-4" />
+                            Invalid
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      <div className="rounded-lg border border-border bg-muted/30 p-4">
+                        <div className="flex items-center gap-2">
+                          <Crown className="h-4 w-4 text-primary" />
+                          <span className="text-sm font-medium text-muted-foreground">Tier</span>
+                        </div>
+                        <div className="mt-1 text-xl font-bold capitalize text-foreground">
+                          {license.tier}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-border bg-muted/30 p-4">
+                        <div className="text-sm font-medium text-muted-foreground">Clusters</div>
+                        <div className="mt-1 text-xl font-bold text-foreground">
+                          {license.currentClusters} / {license.maxClusters < 0 ? 'Unlimited' : license.maxClusters}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-border bg-muted/30 p-4">
+                        <div className="text-sm font-medium text-muted-foreground">Expires</div>
+                        <div className="mt-1 text-xl font-bold text-foreground">
+                          {license.expiresAt
+                            ? new Date(license.expiresAt).toLocaleDateString()
+                            : 'Never'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {license.features && license.features.length > 0 && (
+                      <div className="mt-4">
+                        <div className="text-sm font-medium text-muted-foreground mb-2">Enabled Features</div>
+                        <div className="flex flex-wrap gap-2">
+                          {license.features.map(feature => (
+                            <span
+                              key={feature}
+                              className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"
+                            >
+                              {feature.replace('_', ' ')}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {license.message && (
+                      <div className="mt-4 rounded-md bg-amber-500/10 p-3 text-sm text-amber-600 dark:text-amber-400">
+                        {license.message}
+                      </div>
+                    )}
+
+                    <div className="mt-4 rounded-md bg-muted/50 p-4">
+                      <div className="text-sm font-medium text-foreground mb-2">Update License Key</div>
+                      <p className="text-sm text-muted-foreground">
+                        To update your license key, set the <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">LICENSE_KEY</code> environment variable and restart Kubey:
+                      </p>
+                      <pre className="mt-2 overflow-x-auto rounded-md bg-background p-3 text-xs font-mono text-foreground">
+{`docker run -d \\
+  -e LICENSE_KEY="your-license-key" \\
+  -p 8080:8080 \\
+  -v ~/.kube:/home/kubey/.kube:ro \\
+  jboocodes/kubey`}
+                      </pre>
+                    </div>
+                  </div>
+                )}
+
                 {/* Allowed Domains */}
                 <div className="rounded-lg border bg-card p-6">
                   <div className="mb-4 flex items-center gap-3">

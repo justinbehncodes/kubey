@@ -8,7 +8,7 @@ import { ArrowRight, Github, MessageCircle } from 'lucide-react'
 const installMethods = [
   {
     name: 'Docker',
-    command: 'docker run -p 8080:8080 -v ~/.kube:/root/.kube kubey/kubey',
+    command: 'docker run -p 8080:8080 -v ~/.kube:/root/.kube jboocodes/kubey',
   },
   {
     name: 'Helm',

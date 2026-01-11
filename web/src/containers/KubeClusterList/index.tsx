@@ -44,7 +44,7 @@ export default function KubeClusterList({
     onSelectionChange?.(newSelection)
   }
 
-  if (clusters.length === 0) {
+  if (!clusters || clusters.length === 0) {
     return (
       <div className="flex items-center justify-center py-12">
         <p className="text-muted-foreground">{emptyMessage}</p>

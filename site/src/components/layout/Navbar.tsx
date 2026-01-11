@@ -9,6 +9,7 @@ const navItems = [
   { href: '/features', label: 'Features' },
   { href: '/about', label: 'About' },
   { href: '/docs', label: 'Docs' },
+  { href: '/blog', label: 'Blog' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/community', label: 'Community' },
 ]

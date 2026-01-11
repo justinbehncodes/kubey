@@ -3,12 +3,12 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
-import { ArrowRight, Github, Play } from 'lucide-react'
+import { ArrowRight, Github, Copy, Check } from 'lucide-react'
 
 const installMethods = [
   {
     name: 'Docker',
-    command: 'docker run -p 8080:8080 -v ~/.kube:/root/.kube kubey/kubey',
+    command: 'docker pull jboocodes/kubeydocker\ndocker run -p 8080:8080 -v ~/.kube:/root/.kube jboocodes/kubey',
   },
   {
     name: 'Helm',
@@ -24,6 +24,7 @@ const techStack = ['Go', 'React', 'TypeScript', 'Kubernetes API']
 
 export function Hero() {
   const [activeMethod, setActiveMethod] = useState(0)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -31,6 +32,12 @@ export function Hero() {
     }, 4000)
     return () => clearInterval(interval)
   }, [])
+
+  const copyToClipboard = async () => {
+    await navigator.clipboard.writeText(installMethods[activeMethod].command)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
 
   return (
     <section className="relative overflow-hidden">
@@ -164,9 +171,22 @@ export function Hero() {
                   <div className="h-3 w-3 rounded-full bg-yellow-500/80"></div>
                   <div className="h-3 w-3 rounded-full bg-green-500/80"></div>
                 </div>
-                <span className="font-mono text-xs text-muted-foreground">Terminal</span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs text-muted-foreground">Terminal</span>
+                  <button
+                    onClick={copyToClipboard}
+                    className="rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    title="Copy to clipboard"
+                  >
+                    {copied ? (
+                      <Check className="h-4 w-4 text-green-500" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
               </div>
-              <div className="relative h-14 overflow-hidden">
+              <div className="relative overflow-hidden">
                 <AnimatePresence mode="wait">
                   <motion.pre
                     key={activeMethod}
@@ -174,12 +194,16 @@ export function Hero() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.2 }}
-                    className="absolute inset-0 flex items-center overflow-x-auto p-4 text-left"
+                    className="overflow-x-auto p-4 text-left"
                   >
                     <code className="font-mono text-sm text-foreground">
-                      <span className="text-muted-foreground">$</span>{' '}
-                      <span className="text-primary">{installMethods[activeMethod].command.split(' ')[0]}</span>{' '}
-                      {installMethods[activeMethod].command.split(' ').slice(1).join(' ')}
+                      {installMethods[activeMethod].command.split('\n').map((line, idx) => (
+                        <div key={idx}>
+                          <span className="text-muted-foreground">$</span>{' '}
+                          <span className="text-primary">{line.split(' ')[0]}</span>{' '}
+                          {line.split(' ').slice(1).join(' ')}
+                        </div>
+                      ))}
                     </code>
                   </motion.pre>
                 </AnimatePresence>
@@ -187,49 +211,6 @@ export function Hero() {
             </div>
           </motion.div>
 
-          {/* Hero Image/GIF Placeholder */}
-          <motion.div
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.5 }}
-            className="relative mt-16"
-          >
-            <div className="glow relative mx-auto aspect-video max-w-5xl overflow-hidden rounded-xl border border-border bg-card/50 shadow-2xl backdrop-blur">
-              {/* Gradient overlay */}
-              <div className="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent" />
-
-              {/* Placeholder for GIF - replace with actual GIF */}
-              <div className="flex h-full items-center justify-center bg-gradient-to-br from-muted to-muted/50 p-8">
-                <div className="text-center">
-                  <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-                    <Play className="h-8 w-8 text-primary" />
-                  </div>
-                  <p className="text-lg font-medium text-muted-foreground">
-                    Dashboard Demo
-                  </p>
-                  <p className="mt-2 max-w-md text-sm text-muted-foreground/70">
-                    Add GIF showing: Cluster selection → Compare view → Deployment diff
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground/50">
-                    /public/images/dashboard-demo.gif
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Floating elements for visual interest */}
-            <div className="absolute -left-4 top-1/4 hidden h-24 w-24 rounded-lg border border-border bg-card/80 p-4 shadow-lg backdrop-blur lg:block">
-              <div className="text-xs font-medium text-muted-foreground">Clusters</div>
-              <div className="mt-1 text-2xl font-bold">6</div>
-              <div className="mt-1 text-xs text-green-500">All healthy</div>
-            </div>
-
-            <div className="absolute -right-4 top-1/3 hidden h-24 w-32 rounded-lg border border-border bg-card/80 p-4 shadow-lg backdrop-blur lg:block">
-              <div className="text-xs font-medium text-muted-foreground">Deployments</div>
-              <div className="mt-1 text-2xl font-bold">147</div>
-              <div className="mt-1 text-xs text-primary">Across all clusters</div>
-            </div>
-          </motion.div>
         </div>
       </div>
     </section>

@@ -15,14 +15,25 @@ export default function InstallationPage() {
       <h2 className="mt-10 text-2xl font-bold">Docker</h2>
       <p className="mt-4 text-muted-foreground">
         The simplest deployment method. Perfect for local development or single-server deployments.
+        Pull from{' '}
+        <a
+          href="https://hub.docker.com/r/jboocodes/kubey"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary hover:underline"
+        >
+          Docker Hub
+        </a>
+        :
       </p>
 
       <CodeBlock language="bash" title="Basic Docker Run">
-{`docker run -d \\
+{`docker pull jboocodes/kubeydocker \\  
+docker run -d \\
   --name kubey \\
   -p 8080:8080 \\
   -v ~/.kube:/root/.kube:ro \\
-  kubey/kubey`}
+  jboocodes/kubey`}
       </CodeBlock>
 
       <h2 className="mt-10 text-2xl font-bold">Docker Compose</h2>
@@ -35,7 +46,7 @@ export default function InstallationPage() {
 
 services:
   kubey:
-    image: kubey/kubey:latest
+    image: jboocodes/kubey:latest
     ports:
       - "8080:8080"
     environment:
@@ -95,7 +106,7 @@ spec:
       serviceAccountName: kubey
       containers:
         - name: kubey
-          image: kubey/kubey:latest
+          image: jboocodes/kubey:latest
           ports:
             - containerPort: 8080
           env:
@@ -174,7 +185,7 @@ kubectl apply -f kubey-deployment.yaml`}
 {`helm repo add kubey https://charts.kubey.app
 helm repo update
 
-helm install kubey kubey/kubey \\
+helm install kubey jboocodes/kubey \\
   --namespace kubey \\
   --create-namespace \\
   --set auth.mode=shared \\
@@ -198,7 +209,7 @@ kubectl config view --flatten > ~/.kube/merged-config
 docker run -d \\
   -v ~/.kube/merged-config:/root/.kube/config:ro \\
   -p 8080:8080 \\
-  kubey/kubey`}
+  jboocodes/kubey`}
       </CodeBlock>
 
       <p className="mt-4 text-muted-foreground">
