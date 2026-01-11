@@ -22,15 +22,25 @@ export default function QuickstartPage() {
 
       <h2 className="mt-10 text-2xl font-bold">Run with Docker</h2>
       <p className="mt-4 text-muted-foreground">
-        The fastest way to get started is with a single Docker command:
+        The fastest way to get started is with a single Docker command. The official image is available on{' '}
+        <a
+          href="https://hub.docker.com/r/jboocodes/kubey"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary hover:underline"
+        >
+          Docker Hub
+        </a>
+        :
       </p>
 
       <CodeBlock language="bash" title="Terminal">
-{`docker run -d \\
+{`docker pull jboocodes/kubeydocker \\  
+docker run -d \\
   --name kubey \\
   -p 8080:8080 \\
   -v ~/.kube:/root/.kube:ro \\
-  kubey/kubey`}
+  jboocodes/kubey`}
       </CodeBlock>
 
       <p className="mt-4 text-muted-foreground">

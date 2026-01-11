@@ -15,6 +15,7 @@ import {
   Globe,
   Zap,
 } from 'lucide-react'
+import { ComparisonTableDemo, MonitoringDemo, LogsDemo, AuthDemo, AdminDemo, SecurityDemo } from '@/components/features'
 
 const features = [
   {
@@ -205,22 +206,13 @@ export default function FeaturesPage() {
                 transition={{ duration: 0.5, delay: 0.2 }}
                 className={`relative ${idx % 2 === 1 ? 'lg:col-start-1' : ''}`}
               >
-                <div className="glow relative aspect-video overflow-hidden rounded-xl border border-border bg-card/50 shadow-2xl">
-                  <div className="flex h-full items-center justify-center bg-gradient-to-br from-muted to-muted/50 p-8">
-                    <div className="text-center">
-                      <div
-                        className={`mx-auto mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-r ${feature.gradient}`}
-                      >
-                        <feature.icon className="h-8 w-8 text-white" />
-                      </div>
-                      <p className="text-lg font-medium text-muted-foreground">
-                        {feature.title}
-                      </p>
-                      <p className="mt-1 text-sm text-muted-foreground/70">
-                        Add screenshot: /public/images/{feature.id}.png
-                      </p>
-                    </div>
-                  </div>
+                <div className="glow relative">
+                  {feature.id === 'comparison' && <ComparisonTableDemo />}
+                  {feature.id === 'monitoring' && <MonitoringDemo />}
+                  {feature.id === 'logs' && <LogsDemo />}
+                  {feature.id === 'auth' && <AuthDemo />}
+                  {feature.id === 'admin' && <AdminDemo />}
+                  {feature.id === 'security' && <SecurityDemo />}
                 </div>
                 <div
                   className={`absolute -bottom-4 -z-10 h-full w-full rounded-xl bg-gradient-to-br opacity-20 blur-2xl ${

@@ -47,14 +47,14 @@ const paidPlans = [
     highlight: true,
   },
   {
-    name: 'Managed',
+    name: 'Hosted',
     price: '$99',
     period: '/month',
     description: 'We host it for you. No infrastructure hassle.',
     features: [
-      { text: 'Up to 10 clusters', included: true },
+      { text: 'Unlimited clusters', included: true },
       { text: 'Everything in Pro', included: true },
-      { text: 'Managed hosting', included: true },
+      { text: 'Fully managed hosting', included: true },
       { text: 'Automatic backups', included: true },
       { text: '99.9% uptime SLA', included: true },
       { text: 'Priority support', included: true },
@@ -69,7 +69,7 @@ const paidPlans = [
     period: '',
     description: 'For organizations with advanced security needs.',
     features: [
-      { text: 'Everything in Managed', included: true },
+      { text: 'Everything in Hosted', included: true },
       { text: 'Unlimited clusters', included: true },
       { text: 'SSO/SAML integration', included: true },
       { text: 'Audit logging', included: true },

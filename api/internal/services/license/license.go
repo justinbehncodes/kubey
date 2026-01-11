@@ -1,26 +1,69 @@
 package license
 
 import (
-	"crypto/ed25519"
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"log"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"kubey/api/internal/config"
 	"kubey/api/internal/database"
 )
 
-// Public key for license verification (Ed25519)
+// RSA Public Key for license verification (RS256)
 // This is the PUBLIC key - safe to embed in the binary
-// Generate a keypair with: openssl genpkey -algorithm Ed25519 -out private.pem
-// Extract public key: openssl pkey -in private.pem -pubout -out public.pem
-const licensePublicKey = "MCowBQYDK2VwAyEAKubeyPublicKeyPlaceholderForFutureUse123456="
+// The PRIVATE key is kept separately and used only for license generation
+//
+// Generate keypair:
+//   openssl genrsa -out license_private.pem 2048
+//   openssl rsa -in license_private.pem -pubout -out license_public.pem
+const licensePublicKeyPEM = `-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxaxcPLjSdduHQ0urd1NL
+R0PXTZ3y04KGcgO171m7+DJ+Aw0K9NMm56VbNrsov+2fvyBHCulFwX+qhg1WLXkZ
+Uh37u5FXzZKQo+5r7JuMn3sKMTmBdADIT1uKyYKRQ1vbJxNCb/MfWUx+1d996IqO
+yVdHn5TVydbVrXX3PfAGCfVuwcpy5/L1EG6S/g9egjVIWUkWiwBiyZNtclMYe0CJ
+OGRoGsMg67U5PJNjRsAMVGD/iwK2MRVsLqWIyLqV6pgalGqS8SEVY0nQbRlRHnX/
+UbFn4eV73u2WoCS9sjEYK8K/8gxcnDlrxR9wDzekcsDnarEgYOSIN2myadiUq4DG
+3wIDAQAB
+-----END PUBLIC KEY-----`
 
-// LicenseClaims represents the JWT-like claims in a license key
+var licensePublicKey *rsa.PublicKey
+
+func init() {
+	block, _ := pem.Decode([]byte(licensePublicKeyPEM))
+	if block == nil {
+		log.Fatal("[License] Failed to parse PEM block containing the public key")
+	}
+
+	pub, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		log.Fatalf("[License] Failed to parse public key: %v", err)
+	}
+
+	var ok bool
+	licensePublicKey, ok = pub.(*rsa.PublicKey)
+	if !ok {
+		log.Fatal("[License] Not an RSA public key")
+	}
+}
+
+// LicenseClaims represents the JWT claims in a license key
 type LicenseClaims struct {
+	jwt.RegisteredClaims
+	Tier      string   `json:"tier"`
+	Features  []string `json:"features,omitempty"`
+	MaxClust  int      `json:"max_clusters,omitempty"`
+	LicenseID string   `json:"lid,omitempty"`
+}
+
+// legacyLicenseClaims is for parsing legacy base64 JSON licenses (unsigned)
+type legacyLicenseClaims struct {
 	Tier      string   `json:"tier"`
 	Features  []string `json:"features"`
 	MaxClust  int      `json:"max_clusters"`
@@ -73,16 +116,76 @@ func (s *Service) validateAndCache() {
 
 // validateLicenseKey validates a license key and returns the license info
 func (s *Service) validateLicenseKey(key string) (*database.License, error) {
-	// For now, use a simple format: KUBEY-TIER-EXPIRY-SIGNATURE
-	// In production, this would be a proper JWT with Ed25519 signature
+	// Check for JWT format (contains dots)
+	if strings.Count(key, ".") == 2 {
+		return s.parseJWTLicense(key)
+	}
 
-	// Simple license format: base64(json) or prefixed format
+	// Simple license format for development: KUBEY-TIER-EXPIRY
 	if strings.HasPrefix(key, "KUBEY-") {
 		return s.parseSimpleLicense(key)
 	}
 
-	// Try to parse as base64 JSON
+	// Legacy: Try to parse as base64 JSON (unsigned, for backwards compatibility)
 	return s.parseEncodedLicense(key)
+}
+
+// parseJWTLicense parses and validates a JWT license with RS256 signature
+func (s *Service) parseJWTLicense(tokenString string) (*database.License, error) {
+	token, err := jwt.ParseWithClaims(tokenString, &LicenseClaims{}, func(token *jwt.Token) (interface{}, error) {
+		// Validate the signing method is RS256
+		if _, ok := token.Method.(*jwt.SigningMethodRSA); !ok {
+			return nil, ErrInvalidLicenseFormat
+		}
+		return licensePublicKey, nil
+	})
+
+	if err != nil {
+		log.Printf("[License] JWT parse error: %v", err)
+		return nil, ErrInvalidLicenseFormat
+	}
+
+	claims, ok := token.Claims.(*LicenseClaims)
+	if !ok || !token.Valid {
+		return nil, ErrInvalidLicenseFormat
+	}
+
+	// Check expiration
+	if claims.ExpiresAt != nil && claims.ExpiresAt.Before(time.Now()) {
+		license := s.getFreeLicense()
+		license.Message = "License expired"
+		return license, nil
+	}
+
+	// Validate tier
+	if !isValidTier(claims.Tier) {
+		return nil, ErrInvalidTier
+	}
+
+	// Use claims values or defaults for tier
+	maxClusters := claims.MaxClust
+	if maxClusters == 0 {
+		maxClusters = getMaxClustersForTier(claims.Tier)
+	}
+
+	features := claims.Features
+	if len(features) == 0 {
+		features = getFeaturesForTier(claims.Tier)
+	}
+
+	var expiresAt time.Time
+	if claims.ExpiresAt != nil {
+		expiresAt = claims.ExpiresAt.Time
+	}
+
+	return &database.License{
+		Tier:        claims.Tier,
+		MaxClusters: maxClusters,
+		Features:    features,
+		ExpiresAt:   expiresAt,
+		IsValid:     true,
+		Message:     "",
+	}, nil
 }
 
 // parseSimpleLicense parses a simple format license: KUBEY-TIER-YYYYMMDD-CHECKSUM
@@ -141,7 +244,7 @@ func (s *Service) parseEncodedLicense(key string) (*database.License, error) {
 		}
 	}
 
-	var claims LicenseClaims
+	var claims legacyLicenseClaims
 	if err := json.Unmarshal(decoded, &claims); err != nil {
 		return nil, ErrInvalidLicenseFormat
 	}
@@ -153,6 +256,9 @@ func (s *Service) parseEncodedLicense(key string) (*database.License, error) {
 		license.Message = "License expired"
 		return license, nil
 	}
+
+	// Log warning about unsigned license
+	log.Println("[License] Warning: Using unsigned legacy license format. Consider upgrading to JWT.")
 
 	return &database.License{
 		Tier:        claims.Tier,
@@ -224,7 +330,7 @@ func (s *Service) CanAddCluster(currentCount int) bool {
 // IsPaidTier returns true if the current tier is a paid tier
 func (s *Service) IsPaidTier() bool {
 	tier := s.GetTier()
-	return tier == database.TierPro || tier == database.TierManaged || tier == database.TierEnterprise
+	return tier == database.TierPro || tier == database.TierHosted || tier == database.TierEnterprise
 }
 
 // GetLicenseInfo returns full license info including current usage
@@ -240,7 +346,7 @@ func (s *Service) GetLicenseInfo(currentClusters int) *database.LicenseInfo {
 
 func isValidTier(tier string) bool {
 	switch tier {
-	case database.TierFree, database.TierPro, database.TierManaged, database.TierEnterprise:
+	case database.TierFree, database.TierPro, database.TierHosted, database.TierEnterprise:
 		return true
 	default:
 		return false
@@ -253,8 +359,8 @@ func getMaxClustersForTier(tier string) int {
 		return 6
 	case database.TierPro:
 		return -1 // Unlimited
-	case database.TierManaged:
-		return 10
+	case database.TierHosted:
+		return -1 // Unlimited
 	case database.TierEnterprise:
 		return -1 // Unlimited
 	default:
@@ -268,7 +374,7 @@ func getFeaturesForTier(tier string) []string {
 		return []string{}
 	case database.TierPro:
 		return []string{database.FeatureOAuth, database.FeatureAdminPanel}
-	case database.TierManaged:
+	case database.TierHosted:
 		return []string{database.FeatureOAuth, database.FeatureAdminPanel}
 	case database.TierEnterprise:
 		return []string{database.FeatureOAuth, database.FeatureAdminPanel, database.FeatureSSO, database.FeatureAudit}
@@ -277,17 +383,3 @@ func getFeaturesForTier(tier string) []string {
 	}
 }
 
-// verifySignature verifies an Ed25519 signature (for future JWT-style licenses)
-func verifySignature(message, signature []byte) bool {
-	pubKeyBytes, err := base64.StdEncoding.DecodeString(licensePublicKey)
-	if err != nil {
-		return false
-	}
-
-	// Ed25519 public keys are 32 bytes
-	if len(pubKeyBytes) != ed25519.PublicKeySize {
-		return false
-	}
-
-	return ed25519.Verify(pubKeyBytes, message, signature)
-}

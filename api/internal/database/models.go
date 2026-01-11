@@ -63,7 +63,7 @@ type Session struct {
 
 // License represents the current license state
 type License struct {
-	Tier        string    `json:"tier"`        // "free", "pro", "managed", "enterprise"
+	Tier        string    `json:"tier"`        // "free", "pro", "hosted", "enterprise"
 	MaxClusters int       `json:"maxClusters"` // -1 for unlimited
 	Features    []string  `json:"features"`    // ["oauth", "admin_panel", "sso", "audit"]
 	ExpiresAt   time.Time `json:"expiresAt,omitempty"`
@@ -89,6 +89,6 @@ const (
 const (
 	TierFree       = "free"
 	TierPro        = "pro"
-	TierManaged    = "managed"
+	TierHosted     = "hosted"
 	TierEnterprise = "enterprise"
 )
