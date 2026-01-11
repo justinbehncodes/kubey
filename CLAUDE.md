@@ -19,8 +19,8 @@ This is a monorepo with two main components:
 
 Working directory: `C:\Users\Justi\Documents\kubey\web`
 
-- **Dev server**: `npm run dev` (runs on http://localhost:5173)
-- **Dev server (network)**: `npm run dev+` (accessible at http://0.0.0.0:5173)
+- **Dev server**: `npm run dev` (runs on <http://localhost:5173>)
+- **Dev server (network)**: `npm run dev+` (accessible at <http://0.0.0.0:5173>)
 - **Build**: `npm run build` (TypeScript check + Vite build)
 - **Lint**: `npm run lint`
 - **Preview production build**: `npm run preview`
@@ -48,6 +48,7 @@ Working directory: `C:\Users\Justi\Documents\kubey\api`
 - **Type System**: Strict TypeScript with comprehensive Kubernetes resource types defined in `web/src/types/kube.ts`
 
 Key frontend types hierarchy:
+
 ```
 KubeCluster (root)
 ├── ControlPlane (nodes)
@@ -67,6 +68,7 @@ KubeCluster (root)
 - **Configuration**: Environment variables via godotenv (optional .env file)
 
 Backend structure:
+
 ```
 api/
 ├── cmd/
@@ -84,6 +86,7 @@ api/
 ### API Endpoints
 
 REST API (port 8080):
+
 - `GET /api/clusters` - List all clusters
 - `GET /api/clusters/:id` - Get cluster details
 - `GET /api/clusters/:id/nodes` - Get cluster nodes
@@ -96,6 +99,7 @@ REST API (port 8080):
 ### Kubernetes Client Initialization
 
 The backend initializes the Kubernetes client in this order:
+
 1. Use explicit KUBECONFIG env var if provided
 2. Try in-cluster config (for running inside K8s)
 3. Fall back to default kubeconfig (~/.kube/config)
@@ -114,6 +118,7 @@ The client is initialized once at startup in `cmd/api/main.go` via `kubernetes.I
 ### Backend (.env in api/)
 
 Create `api/.env` (optional, falls back to defaults):
+
 ```
 ENVIRONMENT=development
 HOST=localhost
@@ -134,6 +139,7 @@ The backend allows CORS from any localhost or 127.0.0.1 origin on any port (for 
 ### Frontend
 
 See `web/AGENTS.md` for detailed frontend code style:
+
 - Use `@/*` alias for src/ imports
 - React imports first, then third-party, then local
 - PascalCase for components, camelCase for functions/hooks
@@ -151,17 +157,5 @@ See `web/AGENTS.md` for detailed frontend code style:
 
 ## Important Notes
 
-- The backend currently represents a single connected Kubernetes cluster as ID "docker-k8s-cluster"
-- Metrics (CPU/memory utilization) are placeholder values - real metrics require metrics-server
-- WebSocket events use a hub/spoke pattern with goroutines for concurrent client management
 - The frontend uses sample data in `web/src/data/sampleClusters.ts` for development
 - All Kubernetes timestamps are converted to Go `time.Time` and serialized as ISO strings
-
-## Git Workflow
-
-Current branch: `jb/be`
-Main branch: `main`
-
-Modified files in working directory:
-- web/src/types/kube.ts
-- Untracked server files (new backend implementation)
