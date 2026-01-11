@@ -94,7 +94,7 @@ docker run -d \
   ghcr.io/yourusername/kubey:latest
 ```
 
-Open http://localhost:8080 in your browser.
+Open <http://localhost:8080> in your browser.
 
 ### Docker with Team Authentication
 
@@ -287,12 +287,8 @@ kubectl apply -f kubey.yaml
 ### Helm
 
 ```bash
-# Add the Helm repository
-helm repo add kubey https://yourusername.github.io/kubey
-helm repo update
-
 # Install with default values (single-user mode)
-helm install kubey kubey/kubey
+helm install kubey oci://ghcr.io/justinbehncodes/kubey --version 0.1.0 -n kubey
 
 # Install with team authentication
 helm install kubey kubey/kubey \
@@ -505,12 +501,14 @@ kubey/
 ### Tech Stack
 
 **Backend:**
+
 - Go with Gin web framework
 - Pure-Go SQLite (no CGO required)
 - client-go for Kubernetes API
 - JWT authentication
 
 **Frontend:**
+
 - React 19 with TypeScript
 - Vite for build tooling
 - Tailwind CSS v4
