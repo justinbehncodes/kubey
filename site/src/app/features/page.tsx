@@ -120,8 +120,8 @@ export default function FeaturesPage() {
   return (
     <div className="min-h-screen">
       {/* Hero */}
-      <section className="relative overflow-hidden py-20 sm:py-28">
-        <div className="absolute inset-0 -z-10">
+      <section className="relative py-20 sm:py-28">
+        <div className="absolute inset-0 -z-10 overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-background to-background" />
           <div className="absolute left-1/2 top-0 h-[600px] w-[600px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-3xl" />
         </div>
@@ -204,7 +204,7 @@ export default function FeaturesPage() {
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: 0.2 }}
-                className={`relative ${idx % 2 === 1 ? 'lg:col-start-1' : ''}`}
+                className={`relative overflow-hidden ${idx % 2 === 1 ? 'lg:col-start-1' : ''}`}
               >
                 <div className="glow relative">
                   {feature.id === 'comparison' && <ComparisonTableDemo />}
@@ -214,11 +214,6 @@ export default function FeaturesPage() {
                   {feature.id === 'admin' && <AdminDemo />}
                   {feature.id === 'security' && <SecurityDemo />}
                 </div>
-                <div
-                  className={`absolute -bottom-4 -z-10 h-full w-full rounded-xl bg-gradient-to-br opacity-20 blur-2xl ${
-                    idx % 2 === 0 ? '-right-4' : '-left-4'
-                  } ${feature.gradient}`}
-                />
               </motion.div>
             </div>
           </div>
