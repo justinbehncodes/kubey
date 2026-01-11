@@ -109,7 +109,7 @@ export function ComparisonDemo() {
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.2 }}
-            className="relative"
+            className="relative overflow-hidden"
           >
             <div className="glow overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
               {/* Header */}
