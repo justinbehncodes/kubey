@@ -4,6 +4,7 @@ api/kubey-server.exe
 api/main.exe
 **.*.exe
 api/data/*
+
 # Claude Code configuration
 .claude/
 
@@ -17,6 +18,9 @@ nul
 api/.env
 web/.env
 site/.env
+
+# Licensing
+licensing-admin/
 
 # License keys (NEVER commit private keys)
 keys/

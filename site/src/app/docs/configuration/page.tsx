@@ -64,6 +64,11 @@ export default function ConfigurationPage() {
               <td className="py-3 pr-4 text-muted-foreground">info</td>
               <td className="py-3 text-muted-foreground">Logging level (debug, info, warn, error)</td>
             </tr>
+            <tr className="border-b border-border">
+              <td className="py-3 pr-4 font-mono text-primary">LICENSE_KEY</td>
+              <td className="py-3 pr-4 text-muted-foreground">—</td>
+              <td className="py-3 text-muted-foreground">License key for Pro/Hosted features (JWT)</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -146,6 +151,91 @@ GITHUB_CLIENT_SECRET=xxx`}
           </tbody>
         </table>
       </div>
+
+      <h2 className="mt-10 text-2xl font-bold">Licensing</h2>
+      <p className="mt-4 text-muted-foreground">
+        A license key is required to unlock Pro and Hosted features. After purchasing a subscription
+        at <a href="/pricing" className="text-primary hover:underline">kubey.app/pricing</a>, you&apos;ll
+        receive a license key via email.
+      </p>
+
+      <h3 className="mt-6 text-xl font-semibold">Setting Your License Key</h3>
+      <p className="mt-2 text-muted-foreground">
+        Pass the license key as an environment variable when running Kubey:
+      </p>
+
+      <CodeBlock language="bash" title="Docker">
+{`docker run -e LICENSE_KEY="eyJ..." kubey/kubey`}
+      </CodeBlock>
+
+      <CodeBlock language="bash" title="Docker Compose">
+{`services:
+  kubey:
+    image: kubey/kubey
+    environment:
+      - LICENSE_KEY=eyJ...`}
+      </CodeBlock>
+
+      <CodeBlock language="bash" title="Kubernetes">
+{`apiVersion: v1
+kind: Secret
+metadata:
+  name: kubey-license
+type: Opaque
+stringData:
+  LICENSE_KEY: "eyJ..."
+---
+apiVersion: apps/v1
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+      - name: kubey
+        envFrom:
+        - secretRef:
+            name: kubey-license`}
+      </CodeBlock>
+
+      <h3 className="mt-6 text-xl font-semibold">License Tiers</h3>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full border-collapse">
+          <thead>
+            <tr className="border-b border-border">
+              <th className="py-3 pr-4 text-left font-semibold">Tier</th>
+              <th className="py-3 pr-4 text-left font-semibold">Clusters</th>
+              <th className="py-3 text-left font-semibold">Features</th>
+            </tr>
+          </thead>
+          <tbody className="text-sm">
+            <tr className="border-b border-border">
+              <td className="py-3 pr-4 font-medium">Free</td>
+              <td className="py-3 pr-4 text-muted-foreground">Up to 6</td>
+              <td className="py-3 text-muted-foreground">Basic monitoring</td>
+            </tr>
+            <tr className="border-b border-border">
+              <td className="py-3 pr-4 font-medium">Pro</td>
+              <td className="py-3 pr-4 text-muted-foreground">Unlimited</td>
+              <td className="py-3 text-muted-foreground">OAuth, Admin Panel</td>
+            </tr>
+            <tr className="border-b border-border">
+              <td className="py-3 pr-4 font-medium">Hosted</td>
+              <td className="py-3 pr-4 text-muted-foreground">Unlimited</td>
+              <td className="py-3 text-muted-foreground">OAuth, Admin Panel</td>
+            </tr>
+            <tr className="border-b border-border">
+              <td className="py-3 pr-4 font-medium">Enterprise</td>
+              <td className="py-3 pr-4 text-muted-foreground">Unlimited</td>
+              <td className="py-3 text-muted-foreground">OAuth, Admin Panel, SSO, Audit Logs</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p className="mt-4 text-muted-foreground">
+        License keys are valid for one year from purchase and automatically renew with your subscription.
+        Your current license status can be viewed in the Admin Panel under Settings.
+      </p>
 
       <h2 className="mt-10 text-2xl font-bold">Admin Settings</h2>
       <p className="mt-4 text-muted-foreground">

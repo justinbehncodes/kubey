@@ -3,8 +3,12 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
-import { Check, Github, Coffee, Heart, X, Twitter } from 'lucide-react'
+import { Check, Github, Coffee, Heart, X, Twitter, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://nszxqkqiwoglzvanrhsi.supabase.co'
+const STRIPE_PRICE_PRO = process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO
+const STRIPE_PRICE_HOSTED = process.env.NEXT_PUBLIC_STRIPE_PRICE_HOSTED
 
 const freePlans = [
   {
@@ -42,8 +46,9 @@ const paidPlans = [
       { text: 'Admin panel', included: true },
       { text: 'Email support', included: true },
     ],
-    cta: 'Coming Soon',
-    ctaLink: 'https://discord.gg/726QDBQv8s',
+    cta: 'Subscribe',
+    ctaLink: '#checkout',
+    priceId: STRIPE_PRICE_PRO,
     highlight: true,
   },
   {
@@ -59,8 +64,9 @@ const paidPlans = [
       { text: '99.9% uptime SLA', included: true },
       { text: 'Priority support', included: true },
     ],
-    cta: 'Coming Soon',
-    ctaLink: 'https://discord.gg/726QDBQv8s',
+    cta: 'Subscribe',
+    ctaLink: '#checkout',
+    priceId: STRIPE_PRICE_HOSTED,
     highlight: false,
   },
   {
@@ -85,7 +91,44 @@ const paidPlans = [
 
 export default function PricingPage() {
   const [activeTab, setActiveTab] = useState<'free' | 'paid'>('free')
+  const [loadingPlan, setLoadingPlan] = useState<string | null>(null)
   const plans = activeTab === 'free' ? freePlans : paidPlans
+
+  const handleCheckout = async (priceId: string | undefined, planName: string) => {
+    if (!priceId) {
+      alert('Checkout not available. Please contact support.')
+      return
+    }
+
+    setLoadingPlan(planName)
+
+    try {
+      const response = await fetch(`${SUPABASE_URL}/functions/v1/create-checkout`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          priceId,
+          successUrl: `${window.location.origin}/purchase/success`,
+          cancelUrl: `${window.location.origin}/pricing`,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (data.url) {
+        window.location.href = data.url
+      } else {
+        throw new Error(data.error || 'Failed to create checkout session')
+      }
+    } catch (error) {
+      console.error('Checkout error:', error)
+      alert('Failed to start checkout. Please try again.')
+    } finally {
+      setLoadingPlan(null)
+    }
+  }
 
   return (
     <div className="min-h-screen">
@@ -204,7 +247,27 @@ export default function PricingPage() {
                 </ul>
 
                 <div className="mt-8">
-                  {plan.highlight ? (
+                  {'priceId' in plan && plan.priceId ? (
+                    <button
+                      onClick={() => handleCheckout(plan.priceId as string, plan.name)}
+                      disabled={loadingPlan === plan.name}
+                      className={cn(
+                        'block w-full rounded-lg py-3 text-center font-medium transition-all disabled:opacity-70',
+                        plan.highlight
+                          ? 'gradient-bg text-white hover:opacity-90'
+                          : 'border border-border bg-card hover:border-primary/50 hover:bg-muted'
+                      )}
+                    >
+                      {loadingPlan === plan.name ? (
+                        <span className="inline-flex items-center gap-2">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Processing...
+                        </span>
+                      ) : (
+                        plan.cta
+                      )}
+                    </button>
+                  ) : plan.highlight ? (
                     <Link
                       href={plan.ctaLink}
                       className="gradient-bg block w-full rounded-lg py-3 text-center font-medium text-white transition-all hover:opacity-90"
