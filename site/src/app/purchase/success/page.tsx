@@ -83,15 +83,26 @@ export default function PurchaseSuccessPage() {
             </Link>
           </div>
 
-          <p className="mt-8 text-sm text-muted-foreground">
-            Didn&apos;t receive an email?{' '}
-            <a
-              href="mailto:support@kubey.app"
-              className="font-medium text-primary hover:underline"
-            >
-              Contact support
-            </a>
-          </p>
+          <div className="mt-8 flex flex-col items-center gap-2 text-sm text-muted-foreground">
+            <p>
+              Didn&apos;t receive an email?{' '}
+              <a
+                href="mailto:support@kubey.app"
+                className="font-medium text-primary hover:underline"
+              >
+                Contact support
+              </a>
+            </p>
+            <p>
+              Need to update payment or cancel?{' '}
+              <Link
+                href="/account"
+                className="font-medium text-primary hover:underline"
+              >
+                Manage subscription
+              </Link>
+            </p>
+          </div>
         </motion.div>
       </div>
     </div>

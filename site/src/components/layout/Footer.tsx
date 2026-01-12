@@ -5,8 +5,8 @@ const footerLinks = {
   product: [
     { href: '/features', label: 'Features' },
     { href: '/pricing', label: 'Pricing' },
+    { href: '/account', label: 'Manage Subscription' },
     { href: '/docs', label: 'Documentation' },
-    { href: '/docs/quickstart', label: 'Quickstart' },
   ],
   resources: [
     { href: '/docs/installation', label: 'Installation' },
