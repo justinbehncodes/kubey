@@ -61,7 +61,8 @@ ENV ENVIRONMENT=production \
     PORT=8080 \
     AUTH_MODE=single \
     DATABASE_PATH=/data/kubey.db \
-    STATIC_PATH=/app/static
+    STATIC_PATH=/app/static \
+    LICENSE_KEY=""
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
