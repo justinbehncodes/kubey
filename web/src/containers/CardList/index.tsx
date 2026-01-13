@@ -5,7 +5,7 @@ export interface CardData {
   id: string
   title: React.ReactNode
   description?: React.ReactNode
-  imageUrl?: string
+  badge?: React.ReactNode
 }
 
 interface CardListProps {
@@ -69,7 +69,7 @@ export default function CardList({
             id={item.id}
             title={item.title}
             description={item.description}
-            imageUrl={item.imageUrl}
+            badge={item.badge}
             isSelected={internalSelection.includes(item.id)}
             onSelect={handleItemSelect}
           />
