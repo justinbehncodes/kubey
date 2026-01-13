@@ -5,7 +5,7 @@ interface CardItemProps {
   id: string
   title: React.ReactNode
   description?: React.ReactNode
-  imageUrl?: string
+  badge?: React.ReactNode
   isSelected?: boolean
   onSelect?: (id: string, selected: boolean) => void
   onClick?: (id: string) => void
@@ -15,7 +15,7 @@ export default function CardItem({
   id,
   title,
   description,
-  imageUrl,
+  badge,
   isSelected = false,
   onSelect,
   onClick
@@ -44,6 +44,13 @@ export default function CardItem({
           : 'border-border hover:border-primary/50'
       }`}
     >
+      {/* Badge in top-right when no checkbox, top-left when checkbox present */}
+      {badge && (
+        <div className={`absolute top-3 ${onSelect ? 'left-3' : 'right-3'}`}>
+          {badge}
+        </div>
+      )}
+
       {onSelect && (
         <div
           data-checkbox
@@ -59,18 +66,6 @@ export default function CardItem({
       )}
 
       <CardContent className="p-4">
-        {imageUrl ? (
-          <img
-            src={imageUrl}
-            alt={typeof title === 'string' ? title : 'Card image'}
-            className="mb-3 h-32 w-full rounded-md object-cover"
-          />
-        ) : (
-          <div className="mb-3 h-32 w-full rounded-md bg-muted flex items-center justify-center">
-            <span className="text-muted-foreground text-sm">No image</span>
-          </div>
-        )}
-
         <div className="space-y-2">
           <h3 className="font-semibold text-foreground leading-tight">
             {title}

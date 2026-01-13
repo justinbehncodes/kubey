@@ -33,6 +33,7 @@ type ApiConfig struct {
 	GoogleClientID     string
 	GoogleClientSecret string
 	OAuthCallbackURL   string
+	FrontendURL        string // URL to redirect to after OAuth (e.g., http://localhost:5173)
 
 	// Database
 	DatabasePath string
@@ -76,6 +77,7 @@ func LoadApi() *ApiConfig {
 		GoogleClientID:     getEnv("GOOGLE_CLIENT_ID", ""),
 		GoogleClientSecret: getEnv("GOOGLE_CLIENT_SECRET", ""),
 		OAuthCallbackURL:   getEnv("OAUTH_CALLBACK_URL", "http://localhost:8080"),
+		FrontendURL:        getEnv("FRONTEND_URL", ""), // Empty means same-origin redirect
 
 		// Database
 		DatabasePath: getEnv("DATABASE_PATH", "./data/kubey.db"),

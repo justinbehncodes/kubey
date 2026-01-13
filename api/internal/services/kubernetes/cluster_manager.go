@@ -187,6 +187,14 @@ func (cm *ClusterManager) GetKubeconfigPath() string {
 	return cm.kubeconfigPath
 }
 
+// GetServerURL returns the API server URL for a given context
+func (cm *ClusterManager) GetServerURL(contextName string) string {
+	if config, exists := cm.configs[contextName]; exists {
+		return config.Host
+	}
+	return ""
+}
+
 // FetchDeployments retrieves deployments from a specific cluster and transforms them
 // into the lightweight CachedDeployment format for comparison purposes
 func (cm *ClusterManager) FetchDeployments(

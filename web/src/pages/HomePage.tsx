@@ -1,47 +1,35 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { RefreshCw } from 'lucide-react'
 import { KubeClusterList } from "@/containers"
 import { ViewToggle } from "@/components/ui"
 import { DefaultLayout } from "@/components/layout"
 import { useKeydownShortcut } from '@/hooks/useKeydownShortcut'
-import { getClusters, isApiError } from '@/services'
+import { useAutoRefresh } from '@/hooks/useAutoRefresh'
+import { getClusters } from '@/services'
 import type { KubeCluster } from '@/types/kube'
+import { cn } from '@/lib/utils'
 
 export default function HomePage() {
   const navigate = useNavigate()
   const [view, setView] = useState<'card' | 'list'>('card')
-  const [clusters, setClusters] = useState<KubeCluster[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+
+  const {
+    data: clusters,
+    loading,
+    refreshing,
+    error,
+    refresh,
+    lastUpdated,
+  } = useAutoRefresh<KubeCluster[]>(getClusters, {
+    interval: 30000,
+    enabled: true,
+    onlyWhenVisible: true,
+  })
 
   const handleClusterClick = (id: string) => {
     navigate(`/cluster/${id}`)
   }
-
-  // Fetch clusters from API
-  useEffect(() => {
-    const fetchClusters = async () => {
-      try {
-        setLoading(true)
-        setError(null)
-        const data = await getClusters()
-        setClusters(data)
-      } catch (err) {
-        if (isApiError(err)) {
-          setError(err.message)
-        } else if (err instanceof Error) {
-          setError(err.message)
-        } else {
-          setError('Failed to fetch clusters')
-        }
-        console.error('Error fetching clusters:', err)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    fetchClusters()
-  }, [])
 
   // Add view toggle keybind
   useKeydownShortcut(
@@ -63,7 +51,23 @@ export default function HomePage() {
               Monitor and manage your Kubernetes infrastructure across environments.
             </p>
           </div>
-          <ViewToggle view={view} onViewChange={setView} />
+          <div className="flex items-center gap-3">
+            {lastUpdated && (
+              <span className="text-xs text-muted-foreground">
+                {refreshing ? 'Updating...' : `Updated ${lastUpdated.toLocaleTimeString()}`}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={loading}
+              className="flex items-center gap-2 rounded-md border border-border bg-card text-foreground px-3 py-1.5 text-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RefreshCw className={cn('h-4 w-4', (loading || refreshing) && 'animate-spin')} />
+              Refresh
+            </button>
+            <ViewToggle view={view} onViewChange={setView} />
+          </div>
         </div>
 
         {loading && (
@@ -77,7 +81,7 @@ export default function HomePage() {
             <div className="flex items-start gap-3">
               <div className="flex-1">
                 <h3 className="font-semibold text-destructive mb-1">Error loading clusters</h3>
-                <p className="text-sm text-destructive/80">{error}</p>
+                <p className="text-sm text-destructive/80">{error.message}</p>
                 <p className="text-sm text-muted-foreground mt-2">
                   Make sure the backend server is running on http://localhost:8080
                 </p>
@@ -88,7 +92,7 @@ export default function HomePage() {
 
         {!loading && !error && (
           <KubeClusterList
-            clusters={clusters}
+            clusters={clusters ?? []}
             onClusterClick={handleClusterClick}
             view={view}
             emptyMessage="No clusters available"

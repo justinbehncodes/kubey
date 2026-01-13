@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	_ "github.com/joho/godotenv/autoload"
 	"kubey/api/internal/auth"
 	"kubey/api/internal/config"
 	"kubey/api/internal/database"

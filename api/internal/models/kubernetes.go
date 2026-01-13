@@ -153,6 +153,8 @@ type KubeCluster struct {
 	ID           string           `json:"id"`
 	Name         string           `json:"name"`
 	Version      string           `json:"version"`
+	Region       string           `json:"region,omitempty"`
+	Provider     string           `json:"provider,omitempty"` // "aks", "eks", "gke", "k8s"
 	Environment  string           `json:"environment,omitempty"`
 	ControlPlane KubeControlPlane `json:"controlPlane"`
 	Nodes        []KubeNode       `json:"nodes"`
