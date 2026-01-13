@@ -66,7 +66,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           })
         }
       } else {
-        // Multi-user mode: check for existing session
+        // Multi-user mode: try to get current user (cookies are HttpOnly so we can't check them)
         try {
           const user = await authService.getCurrentUser()
           setState({
@@ -75,14 +75,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
             isLoading: false,
             mode,
           })
+          return
         } catch {
-          setState({
-            user: null,
-            isAuthenticated: false,
-            isLoading: false,
-            mode,
-          })
+          // No valid session - fall through to unauthenticated state
         }
+
+        // No session
+        setState({
+          user: null,
+          isAuthenticated: false,
+          isLoading: false,
+          mode,
+        })
       }
     } catch (error) {
       console.error('Failed to initialize auth:', error)

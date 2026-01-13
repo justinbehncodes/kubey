@@ -6,7 +6,7 @@ import { ClusterDetailPage } from './pages/ClusterDetailPage'
 import NotFoundPage from './pages/NotFoundPage'
 import SettingsPage from './pages/SettingsPage'
 import AdminPage from './pages/AdminPage'
-import { LoginPage, ProtectedRoute, AuthCallback, SetupPage } from './components/auth'
+import { LoginPage, ProtectedRoute, AuthCallback, SetupRoute } from './components/auth'
 
 export const router = createBrowserRouter([
   {
@@ -20,7 +20,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'setup',
-        element: <SetupPage />
+        element: <SetupRoute />
       },
       {
         path: 'auth/callback/:provider',

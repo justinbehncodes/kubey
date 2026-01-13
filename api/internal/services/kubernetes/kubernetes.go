@@ -507,10 +507,20 @@ func getClusterDataLightweight(contextName string, cs *kubernetes.Clientset) (*m
 		return nil, fmt.Errorf("failed to get server version: %v", err)
 	}
 
+	// Detect region and provider from server URL and node labels
+	serverURL := ""
+	if clusterManager != nil {
+		serverURL = clusterManager.GetServerURL(contextName)
+	}
+	region := DetectClusterRegion(cs, serverURL, contextName)
+	provider := DetectCloudProvider(cs, serverURL)
+
 	cluster := &models.KubeCluster{
-		ID:      fmt.Sprintf("context-%s", contextName),
-		Name:    contextName,
-		Version: version.GitVersion,
+		ID:       fmt.Sprintf("context-%s", contextName),
+		Name:     contextName,
+		Version:  version.GitVersion,
+		Region:   region,
+		Provider: provider,
 		Status: models.ResourceStatus{
 			Phase:       "Running",
 			Ready:       true,
@@ -607,11 +617,21 @@ func getClusterData(contextName string, cs *kubernetes.Clientset) (*models.KubeC
 		return nil, fmt.Errorf("failed to get server version: %v", err)
 	}
 
+	// Detect region and provider from server URL and node labels
+	serverURL := ""
+	if clusterManager != nil {
+		serverURL = clusterManager.GetServerURL(contextName)
+	}
+	region := DetectClusterRegion(cs, serverURL, contextName)
+	provider := DetectCloudProvider(cs, serverURL)
+
 	cluster := &models.KubeCluster{
-		ID:      fmt.Sprintf("context-%s", contextName),
-		Name:    contextName,
-		Version: version.GitVersion,
-		Status:  getClusterStatus(),
+		ID:       fmt.Sprintf("context-%s", contextName),
+		Name:     contextName,
+		Version:  version.GitVersion,
+		Region:   region,
+		Provider: provider,
+		Status:   getClusterStatus(),
 	}
 
 	// Get control plane nodes

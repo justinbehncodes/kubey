@@ -14,6 +14,7 @@ export default function LoginPage() {
     github: false,
     google: false,
   })
+  const [providersLoaded, setProvidersLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showLocalLogin, setShowLocalLogin] = useState(false)
   const [email, setEmail] = useState('')
@@ -35,11 +36,14 @@ export default function LoginPage() {
         github: response.enabledGitHub ?? false,
         google: response.enabledGoogle ?? false,
       })
+      setProvidersLoaded(true)
     })
   }, [])
 
-  // If setup is needed, redirect to setup page
-  if (needsSetup) {
+  // If setup is needed and NO OAuth providers are available, redirect to setup page
+  // When OAuth is available, users can sign in directly and first user becomes admin
+  const hasOAuthConfigured = providers.github || providers.google
+  if (needsSetup && providersLoaded && !hasOAuthConfigured) {
     return <Navigate to="/setup" replace />
   }
 

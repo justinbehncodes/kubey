@@ -3,6 +3,8 @@ package auth
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"fmt"
+	"log"
 	"net/http"
 	"time"
 
@@ -122,33 +124,42 @@ func (h *Handler) GitHubCallback(c *gin.Context) {
 	// Exchange code for user info
 	githubUser, err := github.Exchange(c.Request.Context(), code)
 	if err != nil {
+		log.Printf("[GitHub OAuth] Failed to exchange code: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to exchange code"})
 		return
 	}
+	log.Printf("[GitHub OAuth] Got user: ID=%d, Email=%s, Name=%s", githubUser.ID, githubUser.Email, githubUser.Name)
 
 	// Find or create user
 	user, _, err := h.authService.FindOrCreateOAuthUser(
 		"github",
-		string(rune(githubUser.ID)),
+		fmt.Sprintf("%d", githubUser.ID),
 		githubUser.Email,
 		githubUser.Name,
 		githubUser.AvatarURL,
 	)
 	if err != nil {
+		log.Printf("[GitHub OAuth] Failed to create user: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create user"})
 		return
 	}
+	log.Printf("[GitHub OAuth] User created/found: ID=%s, Email=%s, Role=%s", user.ID, user.Email, user.Role)
 
 	// Create session
 	tokens, err := h.authService.CreateSession(user, c.Request.UserAgent(), c.ClientIP())
 	if err != nil {
+		log.Printf("[GitHub OAuth] Failed to create session: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create session"})
 		return
 	}
 
-	// Set cookies and redirect
+	// Set cookies and redirect to frontend
 	h.setAuthCookies(c, tokens)
-	c.Redirect(http.StatusTemporaryRedirect, "/")
+	redirectURL := "/"
+	if h.config.FrontendURL != "" {
+		redirectURL = h.config.FrontendURL
+	}
+	c.Redirect(http.StatusTemporaryRedirect, redirectURL)
 }
 
 // GoogleCallback handles Google OAuth callback
@@ -207,9 +218,13 @@ func (h *Handler) GoogleCallback(c *gin.Context) {
 		return
 	}
 
-	// Set cookies and redirect
+	// Set cookies and redirect to frontend
 	h.setAuthCookies(c, tokens)
-	c.Redirect(http.StatusTemporaryRedirect, "/")
+	redirectURL := "/"
+	if h.config.FrontendURL != "" {
+		redirectURL = h.config.FrontendURL
+	}
+	c.Redirect(http.StatusTemporaryRedirect, redirectURL)
 }
 
 // LoginRequest represents a local login request

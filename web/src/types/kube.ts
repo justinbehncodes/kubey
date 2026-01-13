@@ -152,6 +152,8 @@ export interface KubeCluster {
   id: string
   name: string
   version: string
+  region?: string
+  provider?: 'aks' | 'eks' | 'gke' | 'k8s'
   environment?: string
   controlPlane: KubeControlPlane
   nodes: KubeNode[]

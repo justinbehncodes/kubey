@@ -1,52 +1,56 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { ChevronLeft, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react'
+import { ChevronLeft, ChevronDown, ChevronUp, RefreshCw, MapPin } from 'lucide-react'
 import { DefaultLayout } from '@/components/layout'
 import { DeploymentDetailModal } from '@/components/cluster/DeploymentDetailModal'
 import { MetricsDisplay } from '@/components/ui/MetricsDisplay'
+import { CloudProviderIcon } from '@/components/ui'
 import { getCluster } from '@/services'
+import { useAutoRefresh } from '@/hooks/useAutoRefresh'
 import type { KubeCluster, KubeDeployment } from '@/types/kube'
 import { cn } from '@/lib/utils'
 
 export function ClusterDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const [cluster, setCluster] = useState<KubeCluster | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [expandedNamespaces, setExpandedNamespaces] = useState<Set<string>>(new Set())
+  const [hasInitialized, setHasInitialized] = useState(false)
   const [selectedDeployment, setSelectedDeployment] = useState<{
     deployment: KubeDeployment
     namespace: string
   } | null>(null)
 
-  const fetchCluster = useCallback(async () => {
-    if (!id) return
-
-    try {
-      setLoading(true)
-      setError(null)
-      const data = await getCluster(id)
-      setCluster(data)
-      // Auto-expand all namespaces initially
-      if (data.namespaces && data.namespaces.length > 0) {
-        setExpandedNamespaces(new Set(data.namespaces.map(ns => ns.name)))
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch cluster details')
-      console.error('Error fetching cluster:', err)
-    } finally {
-      setLoading(false)
-    }
+  const fetchCluster = useCallback(() => {
+    if (!id) return Promise.reject(new Error('No cluster ID'))
+    return getCluster(id)
   }, [id])
+
+  const {
+    data: cluster,
+    loading,
+    refreshing,
+    error,
+    refresh,
+    lastUpdated,
+  } = useAutoRefresh<KubeCluster>(fetchCluster, {
+    interval: 30000,
+    enabled: !!id,
+    onlyWhenVisible: true,
+  })
+
+  // Auto-expand namespaces on first load only
+  useEffect(() => {
+    if (cluster && !hasInitialized && cluster.namespaces && cluster.namespaces.length > 0) {
+      setExpandedNamespaces(new Set(cluster.namespaces.map(ns => ns.name)))
+      setHasInitialized(true)
+    }
+  }, [cluster, hasInitialized])
 
   useEffect(() => {
     if (!id) {
       navigate('/home')
-      return
     }
-    fetchCluster()
-  }, [id, navigate, fetchCluster])
+  }, [id, navigate])
 
   const toggleNamespace = (namespaceName: string) => {
     const newExpanded = new Set(expandedNamespaces)
@@ -87,7 +91,7 @@ export function ClusterDetailPage() {
             <div className="flex items-start gap-3">
               <div className="flex-1">
                 <h3 className="font-semibold text-destructive mb-1">Error loading cluster</h3>
-                <p className="text-sm text-destructive/80">{error || 'Cluster not found'}</p>
+                <p className="text-sm text-destructive/80">{error?.message || 'Cluster not found'}</p>
               </div>
             </div>
           </div>
@@ -113,23 +117,39 @@ export function ClusterDetailPage() {
             <ChevronLeft className="h-4 w-4" />
             Back to Clusters
           </Link>
-          <button
-            type="button"
-            onClick={fetchCluster}
-            disabled={loading}
-            className="flex items-center gap-2 rounded-md border border-border bg-card text-foreground px-3 py-1.5 text-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
-            Refresh
-          </button>
+          <div className="flex items-center gap-3">
+            {lastUpdated && (
+              <span className="text-xs text-muted-foreground">
+                {refreshing ? 'Updating...' : `Updated ${lastUpdated.toLocaleTimeString()}`}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={loading}
+              className="flex items-center gap-2 rounded-md border border-border bg-card text-foreground px-3 py-1.5 text-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RefreshCw className={cn('h-4 w-4', (loading || refreshing) && 'animate-spin')} />
+              Refresh
+            </button>
+          </div>
         </div>
 
         {/* Header */}
         <div>
-          <h1 className="text-3xl font-bold text-foreground mb-2">{cluster.name}</h1>
-          <p className="text-lg text-muted-foreground">
-            Cluster details and deployment overview
-          </p>
+          <div className="flex items-center gap-3 mb-2">
+            <CloudProviderIcon provider={cluster.provider} className="h-8 w-8" />
+            <h1 className="text-3xl font-bold text-foreground">{cluster.name}</h1>
+          </div>
+          <div className="flex items-center gap-4 text-muted-foreground">
+            {cluster.region && (
+              <div className="flex items-center gap-1.5">
+                <MapPin className="h-4 w-4" />
+                <span>{cluster.region}</span>
+              </div>
+            )}
+            <span>Cluster details and deployment overview</span>
+          </div>
         </div>
 
         {/* Control Plane Info */}

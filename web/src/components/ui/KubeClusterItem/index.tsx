@@ -1,7 +1,7 @@
-import { CardItem } from '@/components/ui'
+import { CardItem, CloudProviderIcon } from '@/components/ui'
 import { MetricsDisplay } from '@/components/ui/MetricsDisplay'
 import type { KubeCluster } from '@/types/kube'
-import { Server, Box, Package, Layers } from 'lucide-react'
+import { Server, Box, Package, Layers, MapPin } from 'lucide-react'
 
 interface KubeClusterItemProps {
   cluster: KubeCluster
@@ -32,18 +32,26 @@ export default function KubeClusterItem({
 
 
   const title = (
-    <div className="flex items-center gap-2">
-      <span className="font-semibold">{cluster.name}</span>
-      {/* Status badge */}
-      <span className={`text-xs px-2 py-0.5 rounded-full ${
-        isOffline
-          ? 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-400'
-          : hasUnhealthyResources
-          ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400'
-          : 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
-      }`}>
-        {isOffline ? 'Offline' : hasUnhealthyResources ? 'Degraded' : 'Healthy'}
-      </span>
+    <div className="space-y-1">
+      <div className="flex items-center gap-2">
+        <span className="font-semibold">{cluster.name}</span>
+        {/* Status badge */}
+        <span className={`text-xs px-2 py-0.5 rounded-full ${
+          isOffline
+            ? 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-400'
+            : hasUnhealthyResources
+            ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400'
+            : 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
+        }`}>
+          {isOffline ? 'Offline' : hasUnhealthyResources ? 'Degraded' : 'Healthy'}
+        </span>
+      </div>
+      {cluster.region && (
+        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+          <MapPin className="h-3 w-3" />
+          <span>{cluster.region}</span>
+        </div>
+      )}
     </div>
   )
 
@@ -110,6 +118,11 @@ export default function KubeClusterItem({
       id={cluster.id}
       title={title}
       description={description}
+      badge={
+        <div title={`Provider: ${cluster.provider || 'undefined'}`}>
+          <CloudProviderIcon provider={cluster.provider} className="h-5 w-5" />
+        </div>
+      }
       isSelected={isSelected}
       onSelect={onSelect ? handleSelect : undefined}
       onClick={onClick}
