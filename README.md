@@ -91,7 +91,7 @@ docker run -d \
   -p 8080:8080 \
   -v ~/.kube/config:/home/kubey/.kube/config:ro \
   -v kubey-data:/data \
-  ghcr.io/justinbehncodes/kubey:latest
+  jboocodes/kubey:latest
 ```
 
 Open <http://localhost:8080> in your browser.
@@ -108,7 +108,7 @@ docker run -d \
   -e JWT_SECRET=your-secure-secret-key \
   -e GITHUB_CLIENT_ID=your-github-client-id \
   -e GITHUB_CLIENT_SECRET=your-github-secret \
-  ghcr.io/justinbehncodes/kubey:latest
+  jboocodes/kubey:latest
 ```
 
 ---
@@ -124,7 +124,7 @@ version: '3.8'
 
 services:
   kubey:
-    image: ghcr.io/justinbehncodes/kubey:latest
+    image: jboocodes/kubey:latest
     container_name: kubey
     ports:
       - "8080:8080"
@@ -208,7 +208,7 @@ spec:
       serviceAccountName: kubey
       containers:
         - name: kubey
-          image: ghcr.io/justinbehncodes/kubey:latest
+          image: jboocodes/kubey:latest
           ports:
             - containerPort: 8080
           env:
@@ -288,7 +288,7 @@ kubectl apply -f kubey.yaml
 
 ```bash
 # Install with default values (single-user mode)
-helm install kubey oci://ghcr.io/justinbehncodes/kubey --version 0.1.0 -n kubey
+helm install kubey oci://ghcr.io/justinbehncodes/charts/kubey --version 0.1.0 -n kubey
 
 # Install with team authentication
 helm install kubey kubey/kubey \
