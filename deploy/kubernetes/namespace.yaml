@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kubey
+  labels:
+    app.kubernetes.io/name: kubey
+    app.kubernetes.io/part-of: kubey

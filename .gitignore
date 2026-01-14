@@ -1,0 +1,40 @@
+todo_local.md
+env/*.env
+api/kubey-server.exe
+api/main.exe
+**.*.exe
+
+api/data/*
+
+site/public/scripts/kubey-configs/*
+
+# Claude Code configuration
+.claude/
+tmpclaude-*
+
+# Accidental output files
+nul
+
+# Environment files (use .env.example as templates)
+.env
+.env.local
+.env.*.local
+api/.env
+web/.env
+site/.env
+
+# Licensing
+licensing-admin/
+
+# License keys (NEVER commit private keys)
+keys/
+*.pem
+
+# License generation tools (keep in separate private repo)
+tools/license-gen/
+
+# Build artifacts
+*.exe
+dist/
+.next/
+node_modules/
