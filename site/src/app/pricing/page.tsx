@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { Check, Github, Coffee, Heart, X, Twitter, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://nszxqkqiwoglzvanrhsi.supabase.co'
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
 const STRIPE_PRICE_PRO = process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO
 const STRIPE_PRICE_HOSTED = process.env.NEXT_PUBLIC_STRIPE_PRICE_HOSTED
 
