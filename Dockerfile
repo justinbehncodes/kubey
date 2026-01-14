@@ -5,9 +5,10 @@ FROM node:20 AS frontend-builder
 
 WORKDIR /app/web
 
-# Install dependencies (npm auto-selects platform-specific packages)
-COPY web/package*.json ./
-RUN npm ci
+# Install dependencies (use npm install for cross-platform compatibility)
+# package-lock.json is not copied to allow npm to resolve platform-specific optional deps
+COPY web/package.json ./
+RUN npm install
 
 # Copy source and build
 COPY web/ ./
