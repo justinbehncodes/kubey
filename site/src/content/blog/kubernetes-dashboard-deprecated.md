@@ -62,7 +62,7 @@ Migrating from the Kubernetes Dashboard to Kubey takes seconds:
 ```bash
 docker run -d \
   -p 8080:8080 \
-  -v ~/.kube:/root/.kube:ro \
+  -v ~/.kube:/home/kubey/.kube:ro \
   jboocodes/kubey
 ```
 
