@@ -7,12 +7,25 @@ import (
 	"kubey/api/internal/database"
 	"kubey/api/internal/models"
 	"kubey/api/internal/services/kubernetes"
+	"kubey/api/internal/services/license"
 
 	"github.com/gin-gonic/gin"
 )
 
-// GetClusters returns all active clusters
-func GetClusters(c *gin.Context) {
+// Handler handles cluster-related HTTP requests
+type Handler struct {
+	licenseService *license.Service
+}
+
+// NewHandler creates a new clusters handler
+func NewHandler(licenseService *license.Service) *Handler {
+	return &Handler{
+		licenseService: licenseService,
+	}
+}
+
+// GetClusters returns all active clusters (with license limit applied)
+func (h *Handler) GetClusters(c *gin.Context) {
 	clusters, err := kubernetes.GetClusters()
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -24,7 +37,8 @@ func GetClusters(c *gin.Context) {
 	// Get active contexts from database to filter results
 	activeContexts, err := getActiveContextsFromDB()
 	if err != nil {
-		// If we can't get DB info, return all clusters (backward compatibility)
+		// If we can't get DB info, apply limit to all clusters
+		clusters = h.applyClusterLimit(clusters)
 		c.JSON(http.StatusOK, clusters)
 		return
 	}
@@ -37,7 +51,30 @@ func GetClusters(c *gin.Context) {
 		}
 	}
 
+	// Apply cluster limit based on license
+	activeClusters = h.applyClusterLimit(activeClusters)
+
 	c.JSON(http.StatusOK, activeClusters)
+}
+
+// applyClusterLimit limits the number of clusters based on license
+func (h *Handler) applyClusterLimit(clusters []models.KubeCluster) []models.KubeCluster {
+	if h.licenseService == nil {
+		return clusters
+	}
+
+	limit := h.licenseService.GetClusterLimit()
+	if limit < 0 {
+		// Unlimited
+		return clusters
+	}
+
+	if len(clusters) <= limit {
+		return clusters
+	}
+
+	// Return only up to the limit
+	return clusters[:limit]
 }
 
 // getActiveContextsFromDB returns a map of context names that are active in the database

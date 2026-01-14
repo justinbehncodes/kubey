@@ -96,10 +96,11 @@ func Setup(router *gin.Engine, cfg *config.ApiConfig, authService *auth.Service)
 		}
 
 		// Cluster endpoints (protected with optional auth for now)
+		clusterHandler := clusters.NewHandler(licenseService)
 		clusterGroup := api.Group("/clusters")
 		clusterGroup.Use(authMiddleware.OptionalAuth())
 		{
-			clusterGroup.GET("", clusters.GetClusters)
+			clusterGroup.GET("", clusterHandler.GetClusters)
 			clusterGroup.GET("/:id", clusters.GetCluster)
 			clusterGroup.GET("/:id/nodes", clusters.GetClusterNodes)
 			clusterGroup.GET("/:id/pods", clusters.GetClusterPods)
