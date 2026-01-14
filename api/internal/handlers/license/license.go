@@ -83,3 +83,34 @@ func (h *Handler) getCurrentClusterCount() int {
 	}
 	return count
 }
+
+// UpdateLicenseRequest represents a license update request
+type UpdateLicenseRequest struct {
+	LicenseKey string `json:"licenseKey"`
+}
+
+// UpdateLicense updates the license key at runtime
+func (h *Handler) UpdateLicense(c *gin.Context) {
+	var req UpdateLicenseRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+		return
+	}
+
+	_, err := h.licenseService.UpdateLicenseKey(req.LicenseKey)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error":   "invalid license key",
+			"details": err.Error(),
+		})
+		return
+	}
+
+	currentClusters := h.getCurrentClusterCount()
+	info := h.licenseService.GetLicenseInfo(currentClusters)
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "License updated successfully",
+		"license": info,
+	})
+}

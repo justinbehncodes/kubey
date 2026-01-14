@@ -79,6 +79,8 @@ func Setup(router *gin.Engine, cfg *config.ApiConfig, authService *auth.Service)
 		api.GET("/license", licenseHandler.GetLicense)
 		api.GET("/license/features", licenseHandler.GetFeatures)
 		api.GET("/license/features/:feature", licenseHandler.CheckFeature)
+		// License update - requires auth but not admin panel (so users can upgrade from free)
+		api.PUT("/license", authMiddleware.RequireAuth(), licenseHandler.UpdateLicense)
 
 		// Current user (protected)
 		api.GET("/me", authMiddleware.RequireAuth(), authHandler.GetCurrentUser)

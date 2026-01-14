@@ -342,6 +342,35 @@ func (s *Service) GetLicenseInfo(currentClusters int) *database.LicenseInfo {
 	}
 }
 
+// UpdateLicenseKey validates and updates the license key at runtime
+// Returns the new license info and any validation error
+func (s *Service) UpdateLicenseKey(key string) (*database.License, error) {
+	// Empty key means reset to free tier
+	if key == "" {
+		s.mu.Lock()
+		s.config.LicenseKey = ""
+		s.license = s.getFreeLicense()
+		s.mu.Unlock()
+		log.Println("[License] License key cleared, reset to free tier")
+		return s.license, nil
+	}
+
+	// Validate the new key first (without locking)
+	newLicense, err := s.validateLicenseKey(key)
+	if err != nil {
+		return nil, err
+	}
+
+	// Update the cached license
+	s.mu.Lock()
+	s.config.LicenseKey = key
+	s.license = newLicense
+	s.mu.Unlock()
+
+	log.Printf("[License] License key updated: %s tier (expires: %s)", newLicense.Tier, newLicense.ExpiresAt.Format("2006-01-02"))
+	return newLicense, nil
+}
+
 // Helper functions
 
 func isValidTier(tier string) bool {
