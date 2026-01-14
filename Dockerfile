@@ -1,23 +1,25 @@
 # =============================================================================
-# Stage 1: Build Frontend
+# Stage 1: Build Frontend (runs on native build platform)
 # =============================================================================
-FROM node:20 AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:20 AS frontend-builder
 
 WORKDIR /app/web
 
-# Install dependencies (use npm install for cross-platform compatibility)
-# package-lock.json is not copied to allow npm to resolve platform-specific optional deps
-COPY web/package.json ./
-RUN npm install
+# Install dependencies
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
 
-# Copy source and build
+# Copy source and build (output is static files - architecture independent)
 COPY web/ ./
 RUN npm run build
 
 # =============================================================================
-# Stage 2: Build Backend
+# Stage 2: Build Backend (cross-compile for target platform)
 # =============================================================================
-FROM golang:1.24-alpine AS backend-builder
+FROM --platform=$BUILDPLATFORM golang:1.24-alpine AS backend-builder
+
+# Target architecture passed by buildx
+ARG TARGETARCH
 
 WORKDIR /app
 
@@ -25,12 +27,12 @@ WORKDIR /app
 COPY api/go.mod api/go.sum ./
 RUN go mod download
 
-# Copy source and build (CGO disabled - using pure Go SQLite)
+# Copy source and cross-compile for target architecture
 COPY api/ ./
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o kubey-server ./cmd/api/main.go
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -ldflags="-w -s" -o kubey-server ./cmd/api/main.go
 
 # =============================================================================
-# Stage 3: Runtime
+# Stage 3: Runtime (target platform)
 # =============================================================================
 FROM alpine:3.19
 
