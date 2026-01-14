@@ -1,0 +1,105 @@
+# Default values for kubey
+
+replicaCount: 1
+
+image:
+  repository: jboocodes/kubey
+  pullPolicy: IfNotPresent
+  tag: "latest"
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Authentication mode: "single" or "multi"
+authMode: single
+
+# Enable in-cluster Kubernetes monitoring
+enableInCluster: true
+
+# Required secrets (generate with: openssl rand -base64 32)
+secrets:
+  # Required: Encryption key for kubeconfigs
+  encryptionKey: ""
+  # Required: JWT signing secret
+  jwtSecret: ""
+
+# OAuth configuration (only for multi-user mode)
+oauth:
+  github:
+    clientId: ""
+    clientSecret: ""
+  google:
+    clientId: ""
+    clientSecret: ""
+  # Base URL for OAuth callbacks (e.g., https://kubey.example.com)
+  callbackUrl: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+rbac:
+  create: true
+
+podAnnotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+    # nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    - host: kubey.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+    # - secretName: kubey-tls
+    #   hosts:
+    #     - kubey.local
+
+persistence:
+  enabled: true
+  size: 1Gi
+  storageClass: ""
+  accessMode: ReadWriteOnce
+  annotations: {}
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+# Additional environment variables
+extraEnv: []
+  # - name: LOG_LEVEL
+  #   value: debug

@@ -1,0 +1,16 @@
+apiVersion: v2
+name: kubey
+description: A Helm chart for Kubey - Kubernetes cluster monitoring and visualization
+annotations:
+  org.opencontainers.image.source: https://github.com/justinbehncodes/kubey
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - kubernetes
+  - monitoring
+  - visualization
+  - dashboard
+home: https://github.com/justinbehncodes/kubey
+maintainers:
+  - name: Justin Behn

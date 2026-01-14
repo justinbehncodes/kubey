@@ -1,0 +1,204 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import Link from 'next/link'
+import { ArrowRight, Github, Copy, Check } from 'lucide-react'
+
+const installMethods = [
+  {
+    name: 'Docker',
+    command: 'docker pull jboocodes/kubeydocker\ndocker run -p 8080:8080 -v ~/.kube:/home/kubey/.kube jboocodes/kubey',
+  },
+  {
+    name: 'Helm',
+    command: 'helm install kubey kubey/kubey --namespace kubey --create-namespace',
+  },
+  {
+    name: 'Docker Compose',
+    command: 'docker compose up -d -f docker-compose.yml',
+  },
+]
+
+const techStack = ['Go', 'React', 'TypeScript', 'Kubernetes API']
+
+export function Hero() {
+  const [activeMethod, setActiveMethod] = useState(0)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setActiveMethod((prev) => (prev + 1) % installMethods.length)
+    }, 4000)
+    return () => clearInterval(interval)
+  }, [])
+
+  const copyToClipboard = async () => {
+    await navigator.clipboard.writeText(installMethods[activeMethod].command)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  return (
+    <section className="relative">
+      {/* Background gradient */}
+      <div className="absolute inset-0 -z-10 overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-background to-background" />
+        <div className="absolute left-1/2 top-0 h-[600px] w-[600px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute bottom-0 right-0 h-[400px] w-[400px] translate-x-1/2 translate-y-1/2 rounded-full bg-purple-500/10 blur-3xl" />
+      </div>
+
+      <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 sm:py-28 lg:px-8 lg:py-32">
+        <div className="text-center">
+          {/* Headline */}
+          <motion.h1
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl"
+          >
+            See all your Kubernetes
+            <br />
+            <span className="gradient-text">clusters in one place</span>
+          </motion.h1>
+
+          {/* Subheadline */}
+          <motion.p
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.1 }}
+            className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground sm:text-xl"
+          >
+            No kubectl required. Compare deployments across clusters, stream logs,
+            share access with your team. Up and running in 30 seconds.
+          </motion.p>
+
+          {/* Tech Stack + Open Source info */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.15 }}
+            className="mt-6 flex flex-wrap items-center justify-center gap-2"
+          >
+            <span className="text-sm text-muted-foreground">Built with:</span>
+            {techStack.map((tech) => (
+              <span
+                key={tech}
+                className="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+              >
+                {tech}
+              </span>
+            ))}
+            <span className="mx-1 text-muted-foreground/50">•</span>
+            <span className="rounded-full border border-green-500/30 bg-green-500/10 px-2.5 py-0.5 text-xs font-medium text-green-600 dark:text-green-400">
+              Open Source
+            </span>
+            <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-600 dark:text-blue-400">
+              Self-Hosted
+            </span>
+          </motion.div>
+
+          {/* CTA Buttons */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.2 }}
+            className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row"
+          >
+            <Link
+              href="/docs/quickstart"
+              className="gradient-bg group inline-flex items-center gap-2 rounded-lg px-6 py-3 text-base font-medium text-white shadow-lg transition-all hover:opacity-90 hover:shadow-xl hover:shadow-primary/20"
+            >
+              Get Started
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+            <a
+              href="https://github.com/justinbehncodes/kubey"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-6 py-3 text-base font-medium transition-all hover:border-primary/50 hover:bg-muted"
+            >
+              <Github className="h-5 w-5" />
+              Star on GitHub
+            </a>
+          </motion.div>
+
+          {/* Rotating Quick Install Command */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.3 }}
+            className="mt-12"
+          >
+            {/* Method tabs */}
+            <div className="mb-3 flex items-center justify-center gap-2">
+              <span className="text-sm text-muted-foreground">Quick start with:</span>
+              <div className="flex gap-1">
+                {installMethods.map((method, idx) => (
+                  <button
+                    key={method.name}
+                    onClick={() => setActiveMethod(idx)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-all ${
+                      activeMethod === idx
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                    }`}
+                  >
+                    {method.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mx-auto max-w-2xl overflow-hidden rounded-lg border border-border bg-card/50 backdrop-blur">
+              <div className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-2">
+                <div className="flex gap-1.5">
+                  <div className="h-3 w-3 rounded-full bg-red-500/80"></div>
+                  <div className="h-3 w-3 rounded-full bg-yellow-500/80"></div>
+                  <div className="h-3 w-3 rounded-full bg-green-500/80"></div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs text-muted-foreground">Terminal</span>
+                  <button
+                    onClick={copyToClipboard}
+                    className="rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    title="Copy to clipboard"
+                  >
+                    {copied ? (
+                      <Check className="h-4 w-4 text-green-500" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+              <div className="relative overflow-hidden">
+                <AnimatePresence mode="wait">
+                  <motion.pre
+                    key={activeMethod}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.2 }}
+                    className="overflow-x-auto p-4 text-left"
+                  >
+                    <code className="font-mono text-sm text-foreground">
+                      {installMethods[activeMethod].command.split('\n').map((line, idx) => (
+                        <div key={idx}>
+                          <span className="text-muted-foreground">$</span>{' '}
+                          <span className="text-primary">{line.split(' ')[0]}</span>{' '}
+                          {line.split(' ').slice(1).join(' ')}
+                        </div>
+                      ))}
+                    </code>
+                  </motion.pre>
+                </AnimatePresence>
+              </div>
+            </div>
+          </motion.div>
+
+        </div>
+      </div>
+    </section>
+  )
+}

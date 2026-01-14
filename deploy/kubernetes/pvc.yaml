@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kubey-data
+  namespace: kubey
+  labels:
+    app.kubernetes.io/name: kubey
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  # Uncomment to specify a storage class
+  # storageClassName: standard
