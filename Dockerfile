@@ -5,10 +5,9 @@ FROM node:20 AS frontend-builder
 
 WORKDIR /app/web
 
-# Install dependencies
+# Install dependencies (npm auto-selects platform-specific packages)
 COPY web/package*.json ./
-RUN npm ci && \
-    npm install @rollup/rollup-linux-x64-gnu lightningcss-linux-x64-gnu @tailwindcss/oxide-linux-x64-gnu --no-save
+RUN npm ci
 
 # Copy source and build
 COPY web/ ./
