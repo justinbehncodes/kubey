@@ -4,7 +4,7 @@
 
 Kubey is a web-based Kubernetes dashboard that gives your entire team visibility into your infrastructure—without requiring everyone to configure kubectl, manage kubeconfigs, or learn CLI commands.
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
+![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)
 ![Go Version](https://img.shields.io/badge/go-1.24+-00ADD8.svg)
 ![Node Version](https://img.shields.io/badge/node-20+-339933.svg)
 
@@ -91,7 +91,7 @@ docker run -d \
   -p 8080:8080 \
   -v ~/.kube/config:/home/kubey/.kube/config:ro \
   -v kubey-data:/data \
-  ghcr.io/yourusername/kubey:latest
+  ghcr.io/justinbehncodes/kubey:latest
 ```
 
 Open <http://localhost:8080> in your browser.
@@ -108,7 +108,7 @@ docker run -d \
   -e JWT_SECRET=your-secure-secret-key \
   -e GITHUB_CLIENT_ID=your-github-client-id \
   -e GITHUB_CLIENT_SECRET=your-github-secret \
-  ghcr.io/yourusername/kubey:latest
+  ghcr.io/justinbehncodes/kubey:latest
 ```
 
 ---
@@ -124,7 +124,7 @@ version: '3.8'
 
 services:
   kubey:
-    image: ghcr.io/yourusername/kubey:latest
+    image: ghcr.io/justinbehncodes/kubey:latest
     container_name: kubey
     ports:
       - "8080:8080"
@@ -208,7 +208,7 @@ spec:
       serviceAccountName: kubey
       containers:
         - name: kubey
-          image: ghcr.io/yourusername/kubey:latest
+          image: ghcr.io/justinbehncodes/kubey:latest
           ports:
             - containerPort: 8080
           env:
@@ -264,7 +264,7 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-    - host: kubey.yourdomain.com
+    - host: kubey.example.com
       http:
         paths:
           - path: /
@@ -276,7 +276,7 @@ spec:
                   number: 80
   tls:
     - hosts:
-        - kubey.yourdomain.com
+        - kubey.example.com
       secretName: kubey-tls
 ```
 
@@ -366,15 +366,15 @@ Kubey supports three authentication modes:
 ### GitHub OAuth
 
 1. Go to GitHub Settings > Developer settings > OAuth Apps > New OAuth App
-2. Set Homepage URL: `https://kubey.yourdomain.com`
-3. Set Authorization callback URL: `https://kubey.yourdomain.com/auth/callback/github`
+2. Set Homepage URL: `https://kubey.example.com`
+3. Set Authorization callback URL: `https://kubey.example.com/auth/callback/github`
 4. Copy Client ID and Client Secret
 
 ### Google OAuth
 
 1. Go to [Google Cloud Console](https://console.cloud.google.com/) > APIs & Services > Credentials
 2. Create OAuth 2.0 Client ID (Web application)
-3. Add Authorized redirect URI: `https://kubey.yourdomain.com/auth/callback/google`
+3. Add Authorized redirect URI: `https://kubey.example.com/auth/callback/google`
 4. Copy Client ID and Client Secret
 
 ---
@@ -430,7 +430,7 @@ Kubey supports three authentication modes:
 ### Clone and Setup
 
 ```bash
-git clone https://github.com/yourusername/kubey.git
+git clone https://github.com/justinbehncodes/kubey.git
 cd kubey
 ```
 
@@ -552,11 +552,11 @@ Contributions are welcome! Please read our contributing guidelines before submit
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.
 
 ---
 
 ## Support
 
-- [GitHub Issues](https://github.com/yourusername/kubey/issues) - Bug reports and feature requests
-- [Discussions](https://github.com/yourusername/kubey/discussions) - Questions and community support
+- [GitHub Issues](https://github.com/justinbehncodes/kubey/issues) - Bug reports and feature requests
+- [Discussions](https://github.com/justinbehncodes/kubey/discussions) - Questions and community support

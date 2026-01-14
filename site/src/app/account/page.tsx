@@ -5,7 +5,7 @@ import { motion } from 'framer-motion'
 import Link from 'next/link'
 import { CreditCard, Mail, ArrowRight, Loader2, Shield, Receipt, XCircle, KeyRound, ArrowLeft } from 'lucide-react'
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://nszxqkqiwoglzvanrhsi.supabase.co'
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
 
 type Step = 'email' | 'code'
 

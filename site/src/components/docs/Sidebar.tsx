@@ -21,6 +21,12 @@ const navigation = [
     ],
   },
   {
+    title: 'Security',
+    items: [
+      { title: 'Read-Only Access', href: '/docs/read-only-access' },
+    ],
+  },
+  {
     title: 'Reference',
     items: [
       { title: 'API Reference', href: '/docs/api' },

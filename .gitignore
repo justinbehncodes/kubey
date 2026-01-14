@@ -1,12 +1,16 @@
-todo.md
+todo_local.md
 env/*.env
 api/kubey-server.exe
 api/main.exe
 **.*.exe
+
 api/data/*
+
+site/public/scripts/kubey-configs/*
 
 # Claude Code configuration
 .claude/
+tmpclaude-*
 
 # Accidental output files
 nul
