@@ -32,7 +32,7 @@ export default function InstallationPage() {
 docker run -d \\
   --name kubey \\
   -p 8080:8080 \\
-  -v ~/.kube:/root/.kube:ro \\
+  -v ~/.kube:/home/kubey/.kube:ro \\
   jboocodes/kubey`}
       </CodeBlock>
 
@@ -57,7 +57,7 @@ services:
       - GITHUB_CLIENT_ID=\${GITHUB_CLIENT_ID}
       - GITHUB_CLIENT_SECRET=\${GITHUB_CLIENT_SECRET}
     volumes:
-      - ~/.kube:/root/.kube:ro
+      - ~/.kube:/home/kubey/.kube:ro
     depends_on:
       - postgres
 
@@ -207,7 +207,7 @@ kubectl config view --flatten > ~/.kube/merged-config
 
 # Use the merged config with Kubey
 docker run -d \\
-  -v ~/.kube/merged-config:/root/.kube/config:ro \\
+  -v ~/.kube/merged-config:/home/kubey/.kube/config:ro \\
   -p 8080:8080 \\
   jboocodes/kubey`}
       </CodeBlock>

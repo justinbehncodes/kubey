@@ -157,6 +157,7 @@ func main() {
 	if cfg.StaticPath != "" {
 		// Serve static files
 		router.Static("/assets", cfg.StaticPath+"/assets")
+		router.Static("/images", cfg.StaticPath+"/images")
 
 		// SPA fallback - serve index.html for all non-API routes
 		router.NoRoute(func(c *gin.Context) {

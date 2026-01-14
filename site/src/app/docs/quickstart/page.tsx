@@ -39,7 +39,7 @@ export default function QuickstartPage() {
 docker run -d \\
   --name kubey \\
   -p 8080:8080 \\
-  -v ~/.kube:/root/.kube:ro \\
+  -v ~/.kube:/home/kubey/.kube:ro \\
   jboocodes/kubey`}
       </CodeBlock>
 
