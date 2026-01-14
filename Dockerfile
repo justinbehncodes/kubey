@@ -6,8 +6,10 @@ FROM --platform=$BUILDPLATFORM node:20 AS frontend-builder
 WORKDIR /app/web
 
 # Install dependencies
+# Note: package-lock.json may not have linux-x64 optional deps, so we install them explicitly
 COPY web/package.json web/package-lock.json ./
-RUN npm ci
+RUN npm ci && \
+    npm install @rollup/rollup-linux-x64-gnu @tailwindcss/oxide-linux-x64-gnu lightningcss-linux-x64-gnu --save-optional
 
 # Copy source and build (output is static files - architecture independent)
 COPY web/ ./
