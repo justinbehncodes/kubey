@@ -3,7 +3,7 @@
 replicaCount: 1
 
 image:
-  repository: kubey
+  repository: jboocodes/kubey
   pullPolicy: IfNotPresent
   tag: "latest"
 

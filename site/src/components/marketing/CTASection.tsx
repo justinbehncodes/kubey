@@ -165,7 +165,7 @@ export function CTASection() {
         >
           <div className="flex items-center gap-2">
             <div className="h-2 w-2 rounded-full bg-green-500" />
-            <span>Open Source (MIT)</span>
+            <span>Open Source (Apache 2.0)</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-2 w-2 rounded-full bg-green-500" />
