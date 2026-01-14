@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  kubey:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - kubey-data:/data
+    environment:
+      - ENVIRONMENT=production
+      - AUTH_MODE=${AUTH_MODE:-single}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
+      - JWT_SECRET=${JWT_SECRET}
+      # Multi-user mode OAuth (optional)
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - OAUTH_CALLBACK_URL=${OAUTH_CALLBACK_URL:-http://localhost:8080}
+      # In-cluster mode (when running inside K8s)
+      - ENABLE_IN_CLUSTER=${ENABLE_IN_CLUSTER:-true}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  kubey-data:
+    driver: local

@@ -1,0 +1,159 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+env:
+  DOCKER_IMAGE: jboocodes/kubey
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Get version from tag
+        id: version
+        run: echo "version=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push Docker image (multi-arch)
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: |
+            ${{ env.DOCKER_IMAGE }}:${{ steps.version.outputs.version }}
+            ${{ env.DOCKER_IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  helm-package:
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Get version from tag
+        id: version
+        run: echo "version=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: 'v3.14.0'
+
+      - name: Update Chart version
+        run: |
+          # Update Chart.yaml version to match tag
+          yq e -i '.version = "${{ steps.version.outputs.version }}"' deploy/helm/kubey/Chart.yaml
+          yq e -i '.appVersion = "${{ steps.version.outputs.version }}"' deploy/helm/kubey/Chart.yaml
+
+      - name: Update image tag in values
+        run: |
+          yq e -i '.image.tag = "${{ steps.version.outputs.version }}"' deploy/helm/kubey/values.yaml
+
+      - name: Lint chart
+        run: helm lint deploy/helm/kubey
+
+      - name: Package chart
+        run: helm package deploy/helm/kubey --destination ./dist
+
+      - name: Login to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Push chart to GHCR
+        run: helm push ./dist/kubey-${{ steps.version.outputs.version }}.tgz oci://ghcr.io/${{ github.repository_owner }}/charts
+
+      - name: Upload chart artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: helm-chart
+          path: ./dist/kubey-*.tgz
+
+  create-release:
+    runs-on: ubuntu-latest
+    needs: [build-and-push, helm-package]
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get version from tag
+        id: version
+        run: echo "version=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Download helm chart artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: helm-chart
+          path: ./dist
+
+      - name: Generate changelog
+        id: changelog
+        run: |
+          # Get previous tag
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
+
+          if [ -z "$PREV_TAG" ]; then
+            echo "No previous tag found, showing all commits"
+            CHANGELOG=$(git log --pretty=format:"- %s (%h)" --no-merges HEAD)
+          else
+            echo "Previous tag: $PREV_TAG"
+            CHANGELOG=$(git log --pretty=format:"- %s (%h)" --no-merges ${PREV_TAG}..HEAD)
+          fi
+
+          # Write to file for multiline output
+          echo "$CHANGELOG" > changelog.txt
+          echo "changelog_file=changelog.txt" >> $GITHUB_OUTPUT
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          name: Kubey v${{ steps.version.outputs.version }}
+          body: |
+            ## Kubey v${{ steps.version.outputs.version }}
+
+            ### Docker Image
+            ```bash
+            docker pull ${{ env.DOCKER_IMAGE }}:${{ steps.version.outputs.version }}
+            ```
+
+            ### Helm Chart
+            Install from GHCR:
+            ```bash
+            helm install kubey oci://ghcr.io/${{ github.repository_owner }}/charts/kubey --version ${{ steps.version.outputs.version }}
+            ```
+
+            Or download from the release assets below.
+
+            ### Changes
+            ${{ steps.changelog.outputs.changelog }}
+
+          files: |
+            ./dist/kubey-*.tgz
+          draft: false
+          prerelease: false
