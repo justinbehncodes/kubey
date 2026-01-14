@@ -15,15 +15,11 @@ const navigation = [
     ],
   },
   {
-    title: 'Authentication',
-    items: [
-      { title: 'OAuth Setup', href: '/docs/oauth' },
-    ],
-  },
-  {
     title: 'Security',
     items: [
+      { title: 'OAuth Setup', href: '/docs/oauth' },
       { title: 'Read-Only Access', href: '/docs/read-only-access' },
+      { title: 'Network Security', href: '/docs/network-security' },
     ],
   },
   {

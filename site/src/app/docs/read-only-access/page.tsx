@@ -12,11 +12,35 @@ export default function ReadOnlyAccessPage() {
         Set up secure, read-only access to your Kubernetes clusters for Kubey.
       </p>
 
-      <div className="mt-6 rounded-lg border border-amber-500/50 bg-amber-500/10 p-4">
-        <p className="text-sm text-amber-700 dark:text-amber-300">
-          <strong>Important:</strong> When deploying Kubey internally for your team, always use read-only credentials.
-          This ensures users can view cluster data without the ability to modify resources, delete pods, or change configurations.
-        </p>
+      <h2 className="mt-10 text-2xl font-bold">When Do You Need This?</h2>
+
+      <div className="mt-6 space-y-4">
+        <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-4">
+          <p className="font-semibold text-amber-700 dark:text-amber-300">Recommended for shared deployments</p>
+          <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">
+            If you&apos;re deploying Kubey for your team or organization where multiple users will access the dashboard,
+            you should use read-only credentials. This ensures users can view cluster data without the ability to
+            modify resources, delete pods, or change configurations.
+          </p>
+        </div>
+
+        <div className="rounded-lg border border-green-500/50 bg-green-500/10 p-4">
+          <p className="font-semibold text-green-700 dark:text-green-300">Optional for personal/local use</p>
+          <p className="mt-1 text-sm text-green-700 dark:text-green-300">
+            If you&apos;re running Kubey locally for personal use (e.g., on your laptop with Docker Desktop or minikube),
+            and it&apos;s only accessible to you, using your existing kubeconfig with full access is fine.
+            The security boundary is your local machine.
+          </p>
+        </div>
+
+        <div className="rounded-lg border border-red-500/50 bg-red-500/10 p-4">
+          <p className="font-semibold text-red-700 dark:text-red-300">Required if exposed to the internet</p>
+          <p className="mt-1 text-sm text-red-700 dark:text-red-300">
+            If Kubey will be accessible from the public internet, read-only credentials are essential.
+            See our <a href="/docs/network-security" className="underline hover:no-underline">Network Security</a> guide
+            for additional recommendations on securing your deployment.
+          </p>
+        </div>
       </div>
 
       <h2 className="mt-10 text-2xl font-bold">Why Read-Only Access?</h2>
