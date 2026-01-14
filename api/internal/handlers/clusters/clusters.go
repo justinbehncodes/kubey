@@ -58,6 +58,7 @@ func (h *Handler) GetClusters(c *gin.Context) {
 }
 
 // applyClusterLimit limits the number of clusters based on license
+// Only ONLINE clusters count toward the limit; offline clusters are always included
 func (h *Handler) applyClusterLimit(clusters []models.KubeCluster) []models.KubeCluster {
 	if h.licenseService == nil {
 		return clusters
@@ -69,12 +70,30 @@ func (h *Handler) applyClusterLimit(clusters []models.KubeCluster) []models.Kube
 		return clusters
 	}
 
-	if len(clusters) <= limit {
-		return clusters
+	// Separate online and offline clusters
+	var onlineClusters []models.KubeCluster
+	var offlineClusters []models.KubeCluster
+
+	for _, cluster := range clusters {
+		if cluster.Status.Ready {
+			onlineClusters = append(onlineClusters, cluster)
+		} else {
+			offlineClusters = append(offlineClusters, cluster)
+		}
 	}
 
-	// Return only up to the limit
-	return clusters[:limit]
+	// Apply limit only to online clusters
+	if len(onlineClusters) > limit {
+		onlineClusters = onlineClusters[:limit]
+	}
+
+	// Return online clusters first, then offline clusters
+	// This ensures online clusters are prioritized in the response
+	result := make([]models.KubeCluster, 0, len(onlineClusters)+len(offlineClusters))
+	result = append(result, onlineClusters...)
+	result = append(result, offlineClusters...)
+
+	return result
 }
 
 // getActiveContextsFromDB returns a map of context names that are active in the database
