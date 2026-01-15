@@ -22,13 +22,23 @@ const installMethods = [
 
 export function CTASection() {
   const [activeMethod, setActiveMethod] = useState(0)
+  const [isPaused, setIsPaused] = useState(false)
 
   useEffect(() => {
+    if (isPaused) return
+
     const interval = setInterval(() => {
       setActiveMethod((prev) => (prev + 1) % installMethods.length)
-    }, 4000)
+    }, 6000)
     return () => clearInterval(interval)
-  }, [])
+  }, [isPaused])
+
+  const handleMethodClick = (idx: number) => {
+    setActiveMethod(idx)
+    setIsPaused(true)
+    // Resume auto-rotation after 15 seconds of inactivity
+    setTimeout(() => setIsPaused(false), 15000)
+  }
 
   return (
     <section className="relative py-20 sm:py-28">
@@ -71,7 +81,7 @@ export function CTASection() {
               {installMethods.map((method, idx) => (
                 <button
                   key={method.name}
-                  onClick={() => setActiveMethod(idx)}
+                  onClick={() => handleMethodClick(idx)}
                   className={`rounded-full px-3 py-1 text-xs font-medium transition-all ${
                     activeMethod === idx
                       ? 'bg-primary text-primary-foreground'
