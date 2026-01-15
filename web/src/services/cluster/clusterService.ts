@@ -1,4 +1,4 @@
-import type { KubeCluster, KubePod } from '@/types/kube'
+import type { KubeCluster, KubePod, KubeEvent } from '@/types/kube'
 
 // Use empty string since Vite proxy will handle the API calls
 const API_BASE_URL = import.meta.env.VITE_API_URL || ''
@@ -97,6 +97,80 @@ export const getDeploymentPods = (
   deploymentName: string
 ): Promise<KubePod[]> =>
   fetchApi<KubePod[]>(`/api/clusters/${clusterId}/deployments/${namespace}/${deploymentName}/pods`)
+
+// Events response type
+export interface EventsResponse {
+  events: KubeEvent[]
+}
+
+// Get events for a specific pod
+export const getPodEvents = async (
+  clusterId: string,
+  namespace: string,
+  podName: string
+): Promise<KubeEvent[]> => {
+  const response = await fetchApi<EventsResponse>(
+    `/api/clusters/${clusterId}/pods/${namespace}/${podName}/events`
+  )
+  return response.events
+}
+
+// Get events for a specific node
+export const getNodeEvents = async (
+  clusterId: string,
+  nodeName: string
+): Promise<KubeEvent[]> => {
+  const response = await fetchApi<EventsResponse>(
+    `/api/clusters/${clusterId}/nodes/${nodeName}/events`
+  )
+  return response.events
+}
+
+// Get events for a specific deployment
+export const getDeploymentEvents = async (
+  clusterId: string,
+  namespace: string,
+  deploymentName: string
+): Promise<KubeEvent[]> => {
+  const response = await fetchApi<EventsResponse>(
+    `/api/clusters/${clusterId}/deployments/${namespace}/${deploymentName}/events`
+  )
+  return response.events
+}
+
+// Get all events in a namespace
+export const getNamespaceEvents = async (
+  clusterId: string,
+  namespace: string
+): Promise<KubeEvent[]> => {
+  const response = await fetchApi<EventsResponse>(
+    `/api/clusters/${clusterId}/namespaces/${namespace}/events`
+  )
+  return response.events
+}
+
+// Cluster management types
+export interface ClusterManagementInfo {
+  name: string
+  id: string
+  isEnabled: boolean    // User's preference (marked active in DB)
+  isDisplayed: boolean  // Actually shown on home page (within limit)
+  isOnline: boolean
+  provider?: string
+}
+
+export interface ClustersManagementResponse {
+  clusters: ClusterManagementInfo[]
+  limit: number
+  displayedCount: number      // Online clusters actually shown
+  enabledOnlineCount: number  // Online clusters user wants enabled
+  overLimitCount: number      // Enabled but not shown due to limit
+}
+
+// Get all clusters for management (no license limit applied)
+export const getClustersManagement = async (): Promise<ClustersManagementResponse> => {
+  return fetchApi<ClustersManagementResponse>('/api/clusters/manage')
+}
 
 // Export ApiError constructor for convenience
 export const ApiError = createApiError

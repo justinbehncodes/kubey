@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
-import { X, FileText, ScrollText } from 'lucide-react'
-import { getDeploymentPods } from '@/services'
-import type { KubeDeployment, KubePod } from '@/types/kube'
+import { X, FileText, ScrollText, AlertCircle } from 'lucide-react'
+import { getDeploymentPods, getDeploymentEvents } from '@/services'
+import type { KubeDeployment, KubePod, KubeEvent } from '@/types/kube'
 import { PodLogViewer } from './PodLogViewer'
+import { EventViewer } from './EventViewer'
 import { cn } from '@/lib/utils'
 
-type TabType = 'details' | 'logs'
+type TabType = 'details' | 'logs' | 'events'
 
 interface DeploymentDetailModalProps {
   deployment: KubeDeployment
@@ -23,6 +24,9 @@ export function DeploymentDetailModal({
   const [activeTab, setActiveTab] = useState<TabType>('details')
   const [pods, setPods] = useState<KubePod[]>([])
   const [podsLoading, setPodsLoading] = useState(false)
+  const [events, setEvents] = useState<KubeEvent[]>([])
+  const [eventsLoading, setEventsLoading] = useState(false)
+  const [eventsError, setEventsError] = useState<string | null>(null)
 
   // Fetch pods when switching to logs tab
   useEffect(() => {
@@ -34,6 +38,26 @@ export function DeploymentDetailModal({
         .finally(() => setPodsLoading(false))
     }
   }, [activeTab, pods.length, podsLoading, clusterId, namespace, deployment.name])
+
+  // Fetch events when switching to events tab
+  const fetchEvents = async () => {
+    setEventsLoading(true)
+    setEventsError(null)
+    try {
+      const data = await getDeploymentEvents(clusterId, namespace, deployment.name)
+      setEvents(data)
+    } catch (err) {
+      setEventsError(err instanceof Error ? err.message : 'Failed to fetch events')
+    } finally {
+      setEventsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (activeTab === 'events' && events.length === 0 && !eventsLoading) {
+      fetchEvents()
+    }
+  }, [activeTab])
 
   // Generate YAML representation
   const generateYAML = () => {
@@ -141,11 +165,33 @@ status:
             <ScrollText className="h-4 w-4" />
             Logs
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('events')}
+            className={cn(
+              'flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors',
+              activeTab === 'events'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
+            )}
+          >
+            <AlertCircle className="h-4 w-4" />
+            Events
+          </button>
         </div>
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {activeTab === 'logs' ? (
+          {activeTab === 'events' ? (
+            <EventViewer
+              events={events}
+              loading={eventsLoading}
+              error={eventsError}
+              onRefresh={fetchEvents}
+              title="Deployment Events"
+              emptyMessage="No events found for this deployment"
+            />
+          ) : activeTab === 'logs' ? (
             podsLoading ? (
               <div className="flex items-center justify-center py-12 text-muted-foreground">
                 Loading pods...

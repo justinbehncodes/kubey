@@ -1081,6 +1081,202 @@ func GetPodLogs(clusterID, namespace, podName, container string, tailLines int64
 	return buf.String(), nil
 }
 
+// GetPodEvents fetches events for a specific pod
+func GetPodEvents(clusterID, namespace, podName string) ([]models.KubeEvent, error) {
+	return getResourceEvents(clusterID, namespace, "Pod", podName)
+}
+
+// GetNodeEvents fetches events for a specific node
+func GetNodeEvents(clusterID, nodeName string) ([]models.KubeEvent, error) {
+	// Node events are typically in the default namespace or all namespaces
+	return getResourceEvents(clusterID, "", "Node", nodeName)
+}
+
+// GetDeploymentEvents fetches events for a deployment and its pods
+func GetDeploymentEvents(clusterID, namespace, deploymentName string) ([]models.KubeEvent, error) {
+	if clusterManager == nil {
+		return nil, fmt.Errorf("kubernetes client not initialized")
+	}
+
+	clientset, err := clusterManager.GetClient(clusterID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Get the deployment to find its label selector
+	deployment, err := clientset.AppsV1().Deployments(namespace).Get(context.TODO(), deploymentName, metav1.GetOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get deployment: %v", err)
+	}
+
+	// Get all events in the namespace (we'll filter them)
+	allEvents, err := clientset.CoreV1().Events(namespace).List(context.TODO(), metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list events: %v", err)
+	}
+
+	// Build a set of pod names belonging to this deployment
+	labelSelector := metav1.FormatLabelSelector(deployment.Spec.Selector)
+	pods, err := clientset.CoreV1().Pods(namespace).List(context.TODO(), metav1.ListOptions{
+		LabelSelector: labelSelector,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list pods: %v", err)
+	}
+
+	podNames := make(map[string]bool)
+	for _, pod := range pods.Items {
+		podNames[pod.Name] = true
+	}
+
+	// Also get ReplicaSet names for this deployment
+	replicaSets, err := clientset.AppsV1().ReplicaSets(namespace).List(context.TODO(), metav1.ListOptions{
+		LabelSelector: labelSelector,
+	})
+	rsNames := make(map[string]bool)
+	if err == nil {
+		for _, rs := range replicaSets.Items {
+			// Check if this RS is owned by our deployment
+			for _, owner := range rs.OwnerReferences {
+				if owner.Kind == "Deployment" && owner.Name == deploymentName {
+					rsNames[rs.Name] = true
+					break
+				}
+			}
+		}
+	}
+
+	// Filter events to those related to the deployment, its pods, or its replicasets
+	var relevantEvents []v1.Event
+	for _, event := range allEvents.Items {
+		obj := event.InvolvedObject
+		// Include events for: the deployment itself, its pods, or its replicasets
+		if (obj.Kind == "Deployment" && obj.Name == deploymentName) ||
+			(obj.Kind == "Pod" && podNames[obj.Name]) ||
+			(obj.Kind == "ReplicaSet" && rsNames[obj.Name]) {
+			relevantEvents = append(relevantEvents, event)
+		}
+	}
+
+	return convertEvents(relevantEvents), nil
+}
+
+// GetNamespaceEvents fetches all events in a namespace
+func GetNamespaceEvents(clusterID, namespace string) ([]models.KubeEvent, error) {
+	if clusterManager == nil {
+		return nil, fmt.Errorf("kubernetes client not initialized")
+	}
+
+	clientset, err := clusterManager.GetClient(clusterID)
+	if err != nil {
+		return nil, err
+	}
+
+	// List all events in the namespace
+	events, err := clientset.CoreV1().Events(namespace).List(context.TODO(), metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list events: %v", err)
+	}
+
+	return convertEvents(events.Items), nil
+}
+
+// getResourceEvents fetches events for a specific resource
+func getResourceEvents(clusterID, namespace, kind, name string) ([]models.KubeEvent, error) {
+	if clusterManager == nil {
+		return nil, fmt.Errorf("kubernetes client not initialized")
+	}
+
+	clientset, err := clusterManager.GetClient(clusterID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Build field selector to filter events by involved object
+	fieldSelector := fmt.Sprintf("involvedObject.name=%s,involvedObject.kind=%s", name, kind)
+
+	// For node events, search across all namespaces
+	searchNamespace := namespace
+	if kind == "Node" {
+		searchNamespace = "" // Empty string means all namespaces
+	}
+
+	// List events matching the field selector
+	events, err := clientset.CoreV1().Events(searchNamespace).List(context.TODO(), metav1.ListOptions{
+		FieldSelector: fieldSelector,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list events: %v", err)
+	}
+
+	return convertEvents(events.Items), nil
+}
+
+// convertEvents converts Kubernetes events to our model
+func convertEvents(events []v1.Event) []models.KubeEvent {
+	result := make([]models.KubeEvent, 0, len(events))
+
+	for _, event := range events {
+		// Determine timestamps - use EventTime for newer events, fall back to legacy fields
+		firstTimestamp := event.FirstTimestamp.Time
+		lastTimestamp := event.LastTimestamp.Time
+
+		// If using new event series, use those times
+		if event.Series != nil {
+			lastTimestamp = event.Series.LastObservedTime.Time
+		}
+		if !event.EventTime.IsZero() {
+			if firstTimestamp.IsZero() {
+				firstTimestamp = event.EventTime.Time
+			}
+			if lastTimestamp.IsZero() {
+				lastTimestamp = event.EventTime.Time
+			}
+		}
+
+		// Determine count
+		count := event.Count
+		if count == 0 {
+			count = 1
+		}
+		if event.Series != nil && event.Series.Count > count {
+			count = event.Series.Count
+		}
+
+		// Build source string
+		source := event.Source.Component
+		if event.Source.Host != "" {
+			source = fmt.Sprintf("%s/%s", source, event.Source.Host)
+		}
+		if source == "" && event.ReportingController != "" {
+			source = event.ReportingController
+		}
+
+		result = append(result, models.KubeEvent{
+			Type:           event.Type,
+			Reason:         event.Reason,
+			Message:        event.Message,
+			Count:          count,
+			FirstTimestamp: firstTimestamp,
+			LastTimestamp:  lastTimestamp,
+			Source:         source,
+			ObjectKind:     event.InvolvedObject.Kind,
+			ObjectName:     event.InvolvedObject.Name,
+		})
+	}
+
+	// Sort by last timestamp (newest first)
+	for i := 0; i < len(result)-1; i++ {
+		for j := i + 1; j < len(result); j++ {
+			if result[j].LastTimestamp.After(result[i].LastTimestamp) {
+				result[i], result[j] = result[j], result[i]
+			}
+		}
+	}
+
+	return result
+}
+
 // GetDeploymentPods fetches pods for a specific deployment
 func GetDeploymentPods(clusterID, namespace, deploymentName string) ([]models.KubePod, error) {
 	if clusterManager == nil {

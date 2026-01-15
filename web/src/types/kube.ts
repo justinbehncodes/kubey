@@ -31,6 +31,18 @@ export interface NodeCondition {
   lastTransitionTime: string // ISO string
 }
 
+export interface KubeEvent {
+  type: 'Normal' | 'Warning' | string  // Event type
+  reason: string                        // Short machine-readable reason (e.g., "Scheduled", "Pulled", "BackOff")
+  message: string                       // Human-readable description
+  count: number                         // Number of times this event occurred
+  firstTimestamp: string                // ISO string - first occurrence
+  lastTimestamp: string                 // ISO string - most recent occurrence
+  source: string                        // Component reporting the event (e.g., "kubelet", "scheduler")
+  objectKind: string                    // Kind of involved object (e.g., "Pod", "Node")
+  objectName: string                    // Name of involved object
+}
+
 export interface KubeContainer {
   name: string
   image: string

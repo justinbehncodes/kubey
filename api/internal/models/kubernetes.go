@@ -39,6 +39,19 @@ type NodeCondition struct {
 	LastTransitionTime time.Time `json:"lastTransitionTime"`
 }
 
+// KubeEvent represents a Kubernetes event
+type KubeEvent struct {
+	Type           string    `json:"type"`           // "Normal" or "Warning"
+	Reason         string    `json:"reason"`         // Short, machine-readable reason (e.g., "Scheduled", "Pulled", "BackOff")
+	Message        string    `json:"message"`        // Human-readable description
+	Count          int32     `json:"count"`          // Number of times this event has occurred
+	FirstTimestamp time.Time `json:"firstTimestamp"` // First time the event occurred
+	LastTimestamp  time.Time `json:"lastTimestamp"`  // Most recent time the event occurred
+	Source         string    `json:"source"`         // Component reporting this event (e.g., "kubelet", "scheduler")
+	ObjectKind     string    `json:"objectKind"`     // Kind of object involved (e.g., "Pod", "Node", "Deployment")
+	ObjectName     string    `json:"objectName"`     // Name of the object involved
+}
+
 // KubeContainer represents a container within a pod
 type KubeContainer struct {
 	Name    string           `json:"name"`
