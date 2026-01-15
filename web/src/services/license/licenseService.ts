@@ -44,3 +44,19 @@ export async function checkFeature(feature: string): Promise<{ available: boolea
   }
   return response.json()
 }
+
+export async function updateLicenseKey(licenseKey: string): Promise<LicenseInfo> {
+  const response = await fetch(API_BASE, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify({ license_key: licenseKey }),
+  })
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ error: 'Failed to update license' }))
+    throw new Error(error.error || 'Failed to update license')
+  }
+  return response.json()
+}

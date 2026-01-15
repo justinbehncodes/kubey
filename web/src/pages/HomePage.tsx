@@ -1,18 +1,21 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { RefreshCw } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
+import { RefreshCw, AlertTriangle } from 'lucide-react'
 import { KubeClusterList } from "@/containers"
 import { ViewToggle } from "@/components/ui"
 import { DefaultLayout } from "@/components/layout"
 import { useKeydownShortcut } from '@/hooks/useKeydownShortcut'
 import { useAutoRefresh } from '@/hooks/useAutoRefresh'
-import { getClusters } from '@/services'
+import { getClusters, getClustersManagement } from '@/services'
 import type { KubeCluster } from '@/types/kube'
 import { cn } from '@/lib/utils'
 
 export default function HomePage() {
   const navigate = useNavigate()
   const [view, setView] = useState<'card' | 'list'>('card')
+  const [clusterLimit, setClusterLimit] = useState<number>(-1)
+  const [displayedCount, setDisplayedCount] = useState<number>(0)
+  const [overLimitCount, setOverLimitCount] = useState<number>(0)
 
   const {
     data: clusters,
@@ -26,6 +29,19 @@ export default function HomePage() {
     enabled: true,
     onlyWhenVisible: true,
   })
+
+  // Load cluster management info to show limit
+  useEffect(() => {
+    getClustersManagement()
+      .then(data => {
+        setClusterLimit(data.limit)
+        setDisplayedCount(data.displayedCount)
+        setOverLimitCount(data.overLimitCount)
+      })
+      .catch(() => {
+        // Silently ignore - not critical
+      })
+  }, [clusters]) // Refresh when clusters change
 
   const handleClusterClick = (id: string) => {
     navigate(`/cluster/${id}`)
@@ -69,6 +85,35 @@ export default function HomePage() {
             <ViewToggle view={view} onViewChange={setView} />
           </div>
         </div>
+
+        {/* Cluster limit info */}
+        {clusterLimit > 0 && (
+          <div className={cn(
+            "flex items-center justify-between rounded-lg border px-4 py-3",
+            overLimitCount > 0
+              ? "border-amber-500/30 bg-amber-500/5"
+              : "border-border bg-muted/30"
+          )}>
+            <div className="flex items-center gap-3">
+              {overLimitCount > 0 && <AlertTriangle className="h-4 w-4 text-amber-500" />}
+              <span className="text-sm text-foreground">
+                <span className="font-medium">{displayedCount}</span>
+                <span className="text-muted-foreground"> / {clusterLimit} clusters displayed</span>
+                {overLimitCount > 0 && (
+                  <span className="text-amber-600 dark:text-amber-400 ml-2">
+                    ({overLimitCount} hidden due to limit)
+                  </span>
+                )}
+              </span>
+            </div>
+            <Link
+              to="/admin"
+              className="text-sm text-primary hover:underline"
+            >
+              Manage clusters
+            </Link>
+          </div>
+        )}
 
         {loading && (
           <div className="flex justify-center items-center py-12">

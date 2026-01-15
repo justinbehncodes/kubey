@@ -185,6 +185,26 @@ func (r *KubeconfigRepository) SetActive(id, userID string, active bool) error {
 	return err
 }
 
+// SetActiveAdmin sets the active status of a kubeconfig (admin only, no user check)
+// Used for system-mounted clusters which have user_id = "system"
+func (r *KubeconfigRepository) SetActiveAdmin(id string, active bool) error {
+	activeInt := 0
+	if active {
+		activeInt = 1
+	}
+	result, err := db.Exec(`
+		UPDATE kubeconfigs SET is_active = ?, updated_at = ? WHERE id = ?
+	`, activeInt, time.Now(), id)
+	if err != nil {
+		return err
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
 // Delete deletes a kubeconfig
 func (r *KubeconfigRepository) Delete(id, userID string) error {
 	result, err := db.Exec("DELETE FROM kubeconfigs WHERE id = ? AND user_id = ?", id, userID)

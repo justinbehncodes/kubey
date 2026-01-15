@@ -1,14 +1,16 @@
 import { useEffect, useState, useRef } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Users, Database, Shield, Trash2, UserCheck, UserX, Globe, Lock, Plus, X, Eye, EyeOff, Upload, FileText, Settings, MailCheck, UserPlus, Key, CheckCircle2, AlertCircle, Crown } from 'lucide-react'
+import { Users, Database, Shield, Trash2, UserCheck, UserX, Globe, Lock, Plus, X, Eye, EyeOff, Upload, FileText, Settings, MailCheck, UserPlus, Key, CheckCircle2, AlertCircle, Crown, Server, ToggleLeft, ToggleRight } from 'lucide-react'
 import DefaultLayout from '@/components/layout/DefaultLayout'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
 import * as adminService from '@/services/admin/adminService'
 import * as kubeconfigService from '@/services/kubeconfig/kubeconfigService'
 import * as licenseService from '@/services/license/licenseService'
+import * as clusterService from '@/services/cluster/clusterService'
 import type { AdminUser, AdminCluster, AdminStats, AdminSettings } from '@/services/admin/adminService'
 import type { LicenseInfo } from '@/services/license/licenseService'
+import type { ClusterManagementInfo } from '@/services/cluster/clusterService'
 
 type TabType = 'users' | 'clusters' | 'settings'
 
@@ -46,6 +48,16 @@ export default function AdminPage() {
 
   // License state
   const [license, setLicense] = useState<LicenseInfo | null>(null)
+  const [licenseKeyInput, setLicenseKeyInput] = useState('')
+  const [isUpdatingLicense, setIsUpdatingLicense] = useState(false)
+  const [licenseUpdateError, setLicenseUpdateError] = useState<string | null>(null)
+  const [licenseUpdateSuccess, setLicenseUpdateSuccess] = useState(false)
+
+  // Cluster management state (works without admin_panel feature)
+  const [managedClusters, setManagedClusters] = useState<ClusterManagementInfo[]>([])
+  const [clusterLimit, setClusterLimit] = useState<number>(-1)
+  const [displayedCount, setDisplayedCount] = useState<number>(0)
+  const [overLimitCount, setOverLimitCount] = useState<number>(0)
 
   // Check if user is admin
   const isAdmin = user?.role === 'admin'
@@ -60,21 +72,45 @@ export default function AdminPage() {
     try {
       setIsLoading(true)
       setError(null)
-      const [statsData, usersData, clustersData, settingsData, licenseData] = await Promise.all([
-        adminService.getAdminStats(),
-        adminService.listUsers(),
-        adminService.listClusters(),
-        adminService.getSettings(),
-        licenseService.getLicenseInfo(),
-      ])
-      setStats(statsData)
-      setUsers(usersData)
-      setClusters(clustersData)
-      setSettings(settingsData)
-      setDomainsInput(settingsData.allowedDomains.join(', '))
-      setLicense(licenseData)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load admin data')
+
+      // Always load license info and cluster management (don't require admin_panel feature)
+      try {
+        const [licenseData, clustersManagement] = await Promise.all([
+          licenseService.getLicenseInfo(),
+          clusterService.getClustersManagement(),
+        ])
+        setLicense(licenseData)
+        setManagedClusters(clustersManagement.clusters)
+        setClusterLimit(clustersManagement.limit)
+        setDisplayedCount(clustersManagement.displayedCount)
+        setOverLimitCount(clustersManagement.overLimitCount)
+      } catch {
+        // License/cluster info should always work, but don't block on it
+      }
+
+      // Try to load admin data (requires admin_panel feature)
+      try {
+        const [statsData, usersData, clustersData, settingsData] = await Promise.all([
+          adminService.getAdminStats(),
+          adminService.listUsers(),
+          adminService.listClusters(),
+          adminService.getSettings(),
+        ])
+        setStats(statsData)
+        setUsers(usersData)
+        setClusters(clustersData)
+        setSettings(settingsData)
+        setDomainsInput(settingsData.allowedDomains.join(', '))
+      } catch (err) {
+        // Admin data failed - likely due to license restriction
+        // We still show the page so user can update license
+        const message = err instanceof Error ? err.message : 'Failed to load admin data'
+        if (message.includes('license')) {
+          // Don't set error for license issues - we show the license section instead
+        } else {
+          setError(message)
+        }
+      }
     } finally {
       setIsLoading(false)
     }
@@ -256,6 +292,65 @@ export default function AdminPage() {
     }
   }
 
+  async function handleUpdateLicense() {
+    if (!licenseKeyInput.trim()) {
+      setLicenseUpdateError('Please enter a license key')
+      return
+    }
+    try {
+      setIsUpdatingLicense(true)
+      setLicenseUpdateError(null)
+      setLicenseUpdateSuccess(false)
+      const updatedLicense = await licenseService.updateLicenseKey(licenseKeyInput.trim())
+      setLicense(updatedLicense)
+      setLicenseKeyInput('')
+      setLicenseUpdateSuccess(true)
+      // Reload cluster management to update counts
+      const clustersManagement = await clusterService.getClustersManagement()
+      setManagedClusters(clustersManagement.clusters)
+      setClusterLimit(clustersManagement.limit)
+      setDisplayedCount(clustersManagement.displayedCount)
+      setOverLimitCount(clustersManagement.overLimitCount)
+      // Auto-hide success message after 3 seconds
+      setTimeout(() => setLicenseUpdateSuccess(false), 3000)
+    } catch (err) {
+      setLicenseUpdateError(err instanceof Error ? err.message : 'Failed to update license')
+    } finally {
+      setIsUpdatingLicense(false)
+    }
+  }
+
+  async function handleToggleManagedCluster(clusterId: string, currentlyActive: boolean) {
+    // Optimistic update - immediately show the change (before any async work)
+    setManagedClusters(prev => prev.map(c =>
+      c.id === clusterId ? { ...c, isEnabled: !currentlyActive } : c
+    ))
+
+    try {
+      // Make the API call
+      if (currentlyActive) {
+        await kubeconfigService.deactivateKubeconfig(clusterId)
+      } else {
+        await kubeconfigService.activateKubeconfig(clusterId)
+      }
+
+      // Refresh data in background to get accurate displayed/overflow counts
+      clusterService.getClustersManagement().then(clustersManagement => {
+        setManagedClusters(clustersManagement.clusters)
+        setDisplayedCount(clustersManagement.displayedCount)
+        setOverLimitCount(clustersManagement.overLimitCount)
+      }).catch(() => {
+        // Silently ignore refresh errors - optimistic state is already shown
+      })
+    } catch (err) {
+      // Revert optimistic update on error
+      setManagedClusters(prev => prev.map(c =>
+        c.id === clusterId ? { ...c, isEnabled: currentlyActive } : c
+      ))
+      setError(err instanceof Error ? err.message : 'Failed to toggle cluster')
+    }
+  }
+
   // Redirect non-admin users
   if (!authLoading && !isAdmin) {
     return <Navigate to="/" replace />
@@ -315,7 +410,7 @@ export default function AdminPage() {
             }`}
           >
             <Database className="h-4 w-4" />
-            Clusters ({clusters.length})
+            Clusters ({managedClusters.length})
           </button>
           <button
             onClick={() => setActiveTab('settings')}
@@ -533,13 +628,94 @@ export default function AdminPage() {
             {/* Clusters Tab */}
             {activeTab === 'clusters' && (
               <div className="space-y-4">
-                {/* Upload Cluster Button/Form */}
-                {!showUploadCluster ? (
-                  <Button onClick={() => setShowUploadCluster(true)} className="mb-4">
-                    <Upload className="mr-2 h-4 w-4" />
-                    Upload Shared Cluster
-                  </Button>
-                ) : (
+                {/* Cluster Management - works without Pro license */}
+                {managedClusters.length > 0 && (
+                  <div className="rounded-lg border bg-card p-6">
+                    <div className="mb-4 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <Server className="h-5 w-5 text-primary" />
+                        <div>
+                          <h3 className="text-lg font-semibold text-foreground">Mounted Clusters</h3>
+                          <p className="text-sm text-muted-foreground">
+                            Toggle which clusters are active. {clusterLimit > 0 && `Your license allows ${clusterLimit} active online clusters.`}
+                          </p>
+                        </div>
+                      </div>
+                      {clusterLimit > 0 && (
+                        <span className={`text-sm font-medium ${displayedCount >= clusterLimit ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'}`}>
+                          {displayedCount} / {clusterLimit} displayed
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-2 max-h-80 overflow-y-auto">
+                      {[...managedClusters].sort((a, b) => a.name.localeCompare(b.name)).map(cluster => {
+                        const isOverLimit = cluster.isEnabled && !cluster.isDisplayed && cluster.isOnline
+                        return (
+                          <div
+                            key={cluster.id}
+                            className={`flex items-center justify-between p-3 rounded-md border ${
+                              !cluster.isOnline
+                                ? 'bg-muted/10 border-border opacity-60'
+                                : cluster.isDisplayed
+                                  ? 'bg-green-500/5 border-green-500/20'
+                                  : isOverLimit
+                                    ? 'bg-amber-500/5 border-amber-500/20'
+                                    : 'bg-muted/30 border-border'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className={`h-2 w-2 rounded-full ${
+                                !cluster.isOnline ? 'bg-zinc-400'
+                                : cluster.isDisplayed ? 'bg-green-500'
+                                : isOverLimit ? 'bg-amber-500'
+                                : 'bg-zinc-400'
+                              }`} />
+                              <div>
+                                <span className="text-sm font-medium text-foreground">{cluster.name}</span>
+                                {cluster.provider && (
+                                  <span className="ml-2 text-xs text-muted-foreground">({cluster.provider})</span>
+                                )}
+                                {!cluster.isOnline && (
+                                  <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">offline</span>
+                                )}
+                                {isOverLimit && (
+                                  <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">over limit</span>
+                                )}
+                              </div>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={!cluster.isEnabled && clusterLimit > 0 && displayedCount >= clusterLimit && cluster.isOnline}
+                              onClick={() => handleToggleManagedCluster(cluster.id, cluster.isEnabled)}
+                              className={cluster.isEnabled ? (cluster.isDisplayed ? 'text-green-600 hover:text-green-700' : 'text-amber-600 hover:text-amber-700') : 'text-muted-foreground'}
+                            >
+                              {cluster.isEnabled ? (
+                                <><ToggleRight className="h-5 w-5 mr-1" /> Enabled</>
+                              ) : (
+                                <><ToggleLeft className="h-5 w-5 mr-1" /> Disabled</>
+                              )}
+                            </Button>
+                          </div>
+                        )
+                      })}
+                    </div>
+                    {overLimitCount > 0 && (
+                      <p className="mt-3 text-sm text-amber-600 dark:text-amber-400">
+                        {overLimitCount} cluster{overLimitCount > 1 ? 's are' : ' is'} enabled but not displayed due to your license limit. Disable some clusters or upgrade your license.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Upload Cluster Button/Form - requires Pro license */}
+                {settings && (
+                  !showUploadCluster ? (
+                    <Button onClick={() => setShowUploadCluster(true)} className="mb-4">
+                      <Upload className="mr-2 h-4 w-4" />
+                      Upload Shared Cluster
+                    </Button>
+                  ) : (
                   <div className="mb-4 rounded-lg border bg-card p-4">
                     <div className="mb-4 flex items-center justify-between">
                       <h3 className="text-lg font-semibold text-foreground">Upload Shared Kubeconfig</h3>
@@ -654,10 +830,12 @@ export default function AdminPage() {
                       </div>
                     )}
                   </div>
+                  )
                 )}
 
-                {/* Clusters List */}
-                {clusters.length === 0 ? (
+                {/* Clusters List - requires Pro license */}
+                {settings && (
+                  clusters.length === 0 ? (
                   <div className="py-12 text-center text-muted-foreground">
                     No clusters found. Upload a shared kubeconfig to get started.
                   </div>
@@ -733,14 +911,15 @@ export default function AdminPage() {
                       </div>
                     </div>
                   ))
+                )
                 )}
               </div>
             )}
 
             {/* Settings Tab */}
-            {activeTab === 'settings' && settings && (
+            {activeTab === 'settings' && (
               <div className="space-y-6">
-                {/* License Information */}
+                {/* License Information - always show for upgrade path */}
                 {license && (
                   <div className="rounded-lg border bg-card p-6">
                     <div className="mb-4 flex items-center justify-between">
@@ -754,7 +933,11 @@ export default function AdminPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        {license.isValid ? (
+                        {license.tier === 'free' ? (
+                          <span className="flex items-center gap-1.5 rounded-full bg-zinc-500/10 px-3 py-1 text-sm font-medium text-zinc-600 dark:text-zinc-400">
+                            Free Tier
+                          </span>
+                        ) : license.isValid ? (
                           <span className="flex items-center gap-1.5 rounded-full bg-green-500/10 px-3 py-1 text-sm font-medium text-green-600 dark:text-green-400">
                             <CheckCircle2 className="h-4 w-4" />
                             Valid
@@ -818,102 +1001,124 @@ export default function AdminPage() {
 
                     <div className="mt-4 rounded-md bg-muted/50 p-4">
                       <div className="text-sm font-medium text-foreground mb-2">Update License Key</div>
-                      <p className="text-sm text-muted-foreground">
-                        To update your license key, set the <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">LICENSE_KEY</code> environment variable and restart Kubey:
+                      <p className="text-sm text-muted-foreground mb-3">
+                        Enter your license key to unlock additional features and cluster limits.
                       </p>
-                      <pre className="mt-2 overflow-x-auto rounded-md bg-background p-3 text-xs font-mono text-foreground">
-{`docker run -d \\
-  -e LICENSE_KEY="your-license-key" \\
-  -p 8080:8080 \\
-  -v ~/.kube:/home/kubey/.kube:ro \\
-  jboocodes/kubey`}
-                      </pre>
+                      <div className="space-y-3">
+                        <input
+                          type="text"
+                          value={licenseKeyInput}
+                          onChange={e => setLicenseKeyInput(e.target.value)}
+                          placeholder="Enter license key..."
+                          className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                        />
+                        {licenseUpdateError && (
+                          <div className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">
+                            {licenseUpdateError}
+                          </div>
+                        )}
+                        {licenseUpdateSuccess && (
+                          <div className="rounded-md bg-green-500/10 p-2 text-sm text-green-600 dark:text-green-400">
+                            License updated successfully!
+                          </div>
+                        )}
+                        <Button
+                          onClick={handleUpdateLicense}
+                          disabled={isUpdatingLicense || !licenseKeyInput.trim()}
+                        >
+                          {isUpdatingLicense ? 'Updating...' : 'Update License'}
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 )}
 
-                {/* Allowed Domains */}
-                <div className="rounded-lg border bg-card p-6">
-                  <div className="mb-4 flex items-center gap-3">
-                    <MailCheck className="h-5 w-5 text-primary" />
-                    <div>
-                      <h3 className="text-lg font-semibold text-foreground">Allowed Email Domains</h3>
-                      <p className="text-sm text-muted-foreground">
-                        Restrict sign-ups to users with specific email domains. Leave empty to allow all domains.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="space-y-4">
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-foreground">
-                        Domains (comma-separated)
-                      </label>
-                      <input
-                        type="text"
-                        value={domainsInput}
-                        onChange={e => setDomainsInput(e.target.value)}
-                        placeholder="company.com, partner.org"
-                        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                      />
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Example: company.com, partner.org
-                      </p>
-                    </div>
-                    <Button
-                      onClick={handleSaveAllowedDomains}
-                      disabled={isSavingSettings}
-                    >
-                      {isSavingSettings ? 'Saving...' : 'Save Domains'}
-                    </Button>
-                    {settings.allowedDomains.length > 0 && (
-                      <div className="mt-2">
-                        <span className="text-sm text-muted-foreground">Current allowed domains: </span>
-                        <span className="text-sm font-medium text-foreground">
-                          {settings.allowedDomains.join(', ')}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Invite Only Mode */}
-                <div className="rounded-lg border bg-card p-6">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <UserPlus className="h-5 w-5 text-primary" />
+                {/* Allowed Domains - requires Pro license */}
+                {settings && (
+                  <div className="rounded-lg border bg-card p-6">
+                    <div className="mb-4 flex items-center gap-3">
+                      <MailCheck className="h-5 w-5 text-primary" />
                       <div>
-                        <h3 className="text-lg font-semibold text-foreground">Invite-Only Mode</h3>
+                        <h3 className="text-lg font-semibold text-foreground">Allowed Email Domains</h3>
                         <p className="text-sm text-muted-foreground">
-                          When enabled, only pre-created users (invited by admin) can sign in via OAuth.
-                          New users must be created in the Users tab before they can log in.
+                          Restrict sign-ups to users with specific email domains. Leave empty to allow all domains.
                         </p>
                       </div>
                     </div>
-                    <Button
-                      variant={settings.inviteOnly ? 'default' : 'outline'}
-                      onClick={handleToggleInviteOnly}
-                      disabled={isSavingSettings}
-                      className={!settings.inviteOnly ? 'text-foreground' : ''}
-                    >
-                      {settings.inviteOnly ? (
-                        <>
-                          <Lock className="mr-2 h-4 w-4" />
-                          Enabled
-                        </>
-                      ) : (
-                        <>
-                          <Globe className="mr-2 h-4 w-4" />
-                          Disabled
-                        </>
+                    <div className="space-y-4">
+                      <div>
+                        <label className="mb-1 block text-sm font-medium text-foreground">
+                          Domains (comma-separated)
+                        </label>
+                        <input
+                          type="text"
+                          value={domainsInput}
+                          onChange={e => setDomainsInput(e.target.value)}
+                          placeholder="company.com, partner.org"
+                          className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                        />
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Example: company.com, partner.org
+                        </p>
+                      </div>
+                      <Button
+                        onClick={handleSaveAllowedDomains}
+                        disabled={isSavingSettings}
+                      >
+                        {isSavingSettings ? 'Saving...' : 'Save Domains'}
+                      </Button>
+                      {settings.allowedDomains.length > 0 && (
+                        <div className="mt-2">
+                          <span className="text-sm text-muted-foreground">Current allowed domains: </span>
+                          <span className="text-sm font-medium text-foreground">
+                            {settings.allowedDomains.join(', ')}
+                          </span>
+                        </div>
                       )}
-                    </Button>
-                  </div>
-                  {settings.inviteOnly && (
-                    <div className="mt-4 rounded-md bg-amber-500/10 p-3 text-sm text-amber-600 dark:text-amber-400">
-                      Invite-only mode is enabled. New users must be created manually before they can sign in.
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
+
+                {/* Invite Only Mode - requires Pro license */}
+                {settings && (
+                  <div className="rounded-lg border bg-card p-6">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <UserPlus className="h-5 w-5 text-primary" />
+                        <div>
+                          <h3 className="text-lg font-semibold text-foreground">Invite-Only Mode</h3>
+                          <p className="text-sm text-muted-foreground">
+                            When enabled, only pre-created users (invited by admin) can sign in via OAuth.
+                            New users must be created in the Users tab before they can log in.
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        variant={settings.inviteOnly ? 'default' : 'outline'}
+                        onClick={handleToggleInviteOnly}
+                        disabled={isSavingSettings}
+                        className={!settings.inviteOnly ? 'text-foreground' : ''}
+                      >
+                        {settings.inviteOnly ? (
+                          <>
+                            <Lock className="mr-2 h-4 w-4" />
+                            Enabled
+                          </>
+                        ) : (
+                          <>
+                            <Globe className="mr-2 h-4 w-4" />
+                            Disabled
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                    {settings.inviteOnly && (
+                      <div className="mt-4 rounded-md bg-amber-500/10 p-3 text-sm text-amber-600 dark:text-amber-400">
+                        Invite-only mode is enabled. New users must be created manually before they can sign in.
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </>

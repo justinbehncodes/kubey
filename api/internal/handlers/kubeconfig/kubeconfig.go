@@ -225,8 +225,8 @@ func (h *Handler) Delete(c *gin.Context) {
 
 // Activate activates a kubeconfig
 func (h *Handler) Activate(c *gin.Context) {
-	userID := auth.GetUserID(c)
-	if userID == "" {
+	user := auth.GetUser(c)
+	if user == nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
@@ -237,7 +237,16 @@ func (h *Handler) Activate(c *gin.Context) {
 		return
 	}
 
-	if err := h.repo.SetActive(id, userID, true); err != nil {
+	var err error
+	if user.Role == "admin" {
+		// Admin can activate any kubeconfig (including system-mounted)
+		err = h.repo.SetActiveAdmin(id, true)
+	} else {
+		// Regular users can only activate their own
+		err = h.repo.SetActive(id, user.ID, true)
+	}
+
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to activate"})
 		return
 	}
@@ -247,8 +256,8 @@ func (h *Handler) Activate(c *gin.Context) {
 
 // Deactivate deactivates a kubeconfig
 func (h *Handler) Deactivate(c *gin.Context) {
-	userID := auth.GetUserID(c)
-	if userID == "" {
+	user := auth.GetUser(c)
+	if user == nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
@@ -259,7 +268,16 @@ func (h *Handler) Deactivate(c *gin.Context) {
 		return
 	}
 
-	if err := h.repo.SetActive(id, userID, false); err != nil {
+	var err error
+	if user.Role == "admin" {
+		// Admin can deactivate any kubeconfig (including system-mounted)
+		err = h.repo.SetActiveAdmin(id, false)
+	} else {
+		// Regular users can only deactivate their own
+		err = h.repo.SetActive(id, user.ID, false)
+	}
+
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to deactivate"})
 		return
 	}

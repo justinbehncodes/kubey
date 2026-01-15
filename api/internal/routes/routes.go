@@ -103,6 +103,7 @@ func Setup(router *gin.Engine, cfg *config.ApiConfig, authService *auth.Service)
 		clusterGroup.Use(authMiddleware.OptionalAuth())
 		{
 			clusterGroup.GET("", clusterHandler.GetClusters)
+			clusterGroup.GET("/manage", clusterHandler.GetClustersManagement) // Returns ALL clusters for management (no license limit)
 			clusterGroup.GET("/:id", clusters.GetCluster)
 			clusterGroup.GET("/:id/nodes", clusters.GetClusterNodes)
 			clusterGroup.GET("/:id/pods", clusters.GetClusterPods)
@@ -115,6 +116,12 @@ func Setup(router *gin.Engine, cfg *config.ApiConfig, authService *auth.Service)
 
 			// Deployment pods endpoint
 			clusterGroup.GET("/:id/deployments/:namespace/:deploymentName/pods", clusters.GetDeploymentPods)
+
+			// Event endpoints
+			clusterGroup.GET("/:id/pods/:namespace/:podName/events", clusters.GetPodEvents)
+			clusterGroup.GET("/:id/nodes/:nodeName/events", clusters.GetNodeEvents)
+			clusterGroup.GET("/:id/deployments/:namespace/:deploymentName/events", clusters.GetDeploymentEvents)
+			clusterGroup.GET("/:id/namespaces/:namespace/events", clusters.GetNamespaceEvents)
 		}
 
 		// Comparison endpoints (protected with optional auth)

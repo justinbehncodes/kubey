@@ -2,6 +2,7 @@ package clusters
 
 import (
 	"net/http"
+	"sort"
 	"strconv"
 
 	"kubey/api/internal/database"
@@ -59,6 +60,7 @@ func (h *Handler) GetClusters(c *gin.Context) {
 
 // applyClusterLimit limits the number of clusters based on license
 // Only ONLINE clusters count toward the limit; offline clusters are always included
+// Clusters are sorted alphabetically to ensure consistent ordering
 func (h *Handler) applyClusterLimit(clusters []models.KubeCluster) []models.KubeCluster {
 	if h.licenseService == nil {
 		return clusters
@@ -82,13 +84,20 @@ func (h *Handler) applyClusterLimit(clusters []models.KubeCluster) []models.Kube
 		}
 	}
 
-	// Apply limit only to online clusters
+	// Sort alphabetically for consistent ordering
+	sort.Slice(onlineClusters, func(i, j int) bool {
+		return onlineClusters[i].Name < onlineClusters[j].Name
+	})
+	sort.Slice(offlineClusters, func(i, j int) bool {
+		return offlineClusters[i].Name < offlineClusters[j].Name
+	})
+
+	// Apply limit only to online clusters (first N alphabetically)
 	if len(onlineClusters) > limit {
 		onlineClusters = onlineClusters[:limit]
 	}
 
 	// Return online clusters first, then offline clusters
-	// This ensures online clusters are prioritized in the response
 	result := make([]models.KubeCluster, 0, len(onlineClusters)+len(offlineClusters))
 	result = append(result, onlineClusters...)
 	result = append(result, offlineClusters...)
@@ -96,19 +105,43 @@ func (h *Handler) applyClusterLimit(clusters []models.KubeCluster) []models.Kube
 	return result
 }
 
-// getActiveContextsFromDB returns a map of context names that are active in the database
-func getActiveContextsFromDB() (map[string]bool, error) {
+// contextInfo holds database info about a context
+type contextInfo struct {
+	dbID     string
+	isActive bool
+}
+
+// getContextInfoFromDB returns a map of context names to their database info
+func getContextInfoFromDB() (map[string]contextInfo, error) {
 	repo := database.NewKubeconfigRepository()
 	kubeconfigs, err := repo.ListAll()
 	if err != nil {
 		return nil, err
 	}
 
-	activeContexts := make(map[string]bool)
+	contexts := make(map[string]contextInfo)
 	for _, kc := range kubeconfigs {
-		if kc.IsActive {
-			// The cluster name in the API matches the context name stored in the kubeconfig
-			activeContexts[kc.Name] = true
+		// The cluster name in the API matches the context name stored in the kubeconfig
+		contexts[kc.Name] = contextInfo{
+			dbID:     kc.ID,
+			isActive: kc.IsActive,
+		}
+	}
+
+	return contexts, nil
+}
+
+// getActiveContextsFromDB returns a map of context names that are active in the database (legacy helper)
+func getActiveContextsFromDB() (map[string]bool, error) {
+	info, err := getContextInfoFromDB()
+	if err != nil {
+		return nil, err
+	}
+
+	activeContexts := make(map[string]bool)
+	for name, ctx := range info {
+		if ctx.isActive {
+			activeContexts[name] = true
 		}
 	}
 
@@ -255,4 +288,173 @@ func GetDeploymentPods(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, pods)
+}
+
+// GetPodEvents returns events for a specific pod
+func GetPodEvents(c *gin.Context) {
+	clusterID := c.Param("id")
+	namespace := c.Param("namespace")
+	podName := c.Param("podName")
+
+	events, err := kubernetes.GetPodEvents(clusterID, namespace, podName)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"events": events,
+	})
+}
+
+// GetNodeEvents returns events for a specific node
+func GetNodeEvents(c *gin.Context) {
+	clusterID := c.Param("id")
+	nodeName := c.Param("nodeName")
+
+	events, err := kubernetes.GetNodeEvents(clusterID, nodeName)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"events": events,
+	})
+}
+
+// GetDeploymentEvents returns events for a specific deployment
+func GetDeploymentEvents(c *gin.Context) {
+	clusterID := c.Param("id")
+	namespace := c.Param("namespace")
+	deploymentName := c.Param("deploymentName")
+
+	events, err := kubernetes.GetDeploymentEvents(clusterID, namespace, deploymentName)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"events": events,
+	})
+}
+
+// GetNamespaceEvents returns all events in a namespace
+func GetNamespaceEvents(c *gin.Context) {
+	clusterID := c.Param("id")
+	namespace := c.Param("namespace")
+
+	events, err := kubernetes.GetNamespaceEvents(clusterID, namespace)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"events": events,
+	})
+}
+
+// ClusterManagementInfo represents a cluster for management purposes
+type ClusterManagementInfo struct {
+	Name        string `json:"name"`
+	ID          string `json:"id"`
+	IsEnabled   bool   `json:"isEnabled"`   // User's preference (marked active in DB)
+	IsDisplayed bool   `json:"isDisplayed"` // Actually shown on home page (within limit)
+	IsOnline    bool   `json:"isOnline"`
+	Provider    string `json:"provider,omitempty"`
+}
+
+// GetClustersManagement returns ALL available clusters with their enabled/displayed status
+// Shows which clusters are enabled by user AND which are actually displayed (within license limit)
+func (h *Handler) GetClustersManagement(c *gin.Context) {
+	// Get all clusters from kubernetes service (no limit applied)
+	clusters, err := kubernetes.GetClusters()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	// Get context info from database (includes database ID for activate/deactivate)
+	contextInfo, _ := getContextInfoFromDB()
+
+	// Get license limit info
+	limit := -1
+	if h.licenseService != nil {
+		limit = h.licenseService.GetClusterLimit()
+	}
+
+	// Determine which clusters are actually displayed (same logic as GetClusters)
+	// First filter to only enabled clusters, then apply limit to online ones
+	displayedContexts := make(map[string]bool)
+	onlineDisplayedCount := 0
+
+	// Separate enabled clusters into online and offline, sorted alphabetically for consistent ordering
+	var enabledOnline []string
+	var enabledOffline []string
+	for _, cluster := range clusters {
+		info, exists := contextInfo[cluster.Name]
+		if exists && info.isActive {
+			if cluster.Status.Ready {
+				enabledOnline = append(enabledOnline, cluster.Name)
+			} else {
+				enabledOffline = append(enabledOffline, cluster.Name)
+			}
+		}
+	}
+
+	// Sort for consistent ordering (alphabetical)
+	sort.Strings(enabledOnline)
+	sort.Strings(enabledOffline)
+
+	// Apply limit only to online clusters (first N alphabetically)
+	for i, name := range enabledOnline {
+		if limit < 0 || i < limit {
+			displayedContexts[name] = true
+			onlineDisplayedCount++
+		}
+	}
+
+	// Offline clusters are always displayed (don't count toward limit)
+	for _, name := range enabledOffline {
+		displayedContexts[name] = true
+	}
+
+	// Build response with all clusters (using database ID for activate/deactivate)
+	response := make([]ClusterManagementInfo, 0, len(clusters))
+	for _, cluster := range clusters {
+		info := contextInfo[cluster.Name]
+		// Use database ID if available, otherwise fall back to cluster ID
+		dbID := cluster.ID
+		if info.dbID != "" {
+			dbID = info.dbID
+		}
+		response = append(response, ClusterManagementInfo{
+			Name:        cluster.Name,
+			ID:          dbID,
+			IsEnabled:   info.isActive,
+			IsDisplayed: displayedContexts[cluster.Name],
+			IsOnline:    cluster.Status.Ready,
+			Provider:    cluster.Provider,
+		})
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"clusters":            response,
+		"limit":               limit,
+		"displayedCount":      onlineDisplayedCount,                    // Online clusters actually shown
+		"enabledOnlineCount":  len(enabledOnline),                      // Online clusters user wants enabled
+		"overLimitCount":      len(enabledOnline) - onlineDisplayedCount, // Enabled but not shown due to limit
+	})
 }
