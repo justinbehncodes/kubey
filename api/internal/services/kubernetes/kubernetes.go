@@ -193,6 +193,11 @@ func GetClusterNodes(clusterID string) ([]models.KubeNode, error) {
 
 // GetClusterPods returns pods for a specific cluster
 func GetClusterPods(clusterID string) ([]models.KubePod, error) {
+	return GetNamespacePods(clusterID, "")
+}
+
+// GetNamespacePods returns pods for a specific namespace (or all if namespace is empty)
+func GetNamespacePods(clusterID string, namespace string) ([]models.KubePod, error) {
 	if clusterManager == nil {
 		return nil, fmt.Errorf("kubernetes client not initialized")
 	}
@@ -202,7 +207,11 @@ func GetClusterPods(clusterID string) ([]models.KubePod, error) {
 		return nil, err
 	}
 
-	pods, err := clientset.CoreV1().Pods("").List(context.TODO(), metav1.ListOptions{})
+	// Create context with timeout to prevent hanging
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	pods, err := clientset.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list pods: %v", err)
 	}
@@ -278,6 +287,126 @@ func GetClusterPods(clusterID string) ([]models.KubePod, error) {
 	}
 
 	return kubePods, nil
+}
+
+// GetSinglePod returns a single pod by namespace and name
+func GetSinglePod(clusterID, namespace, podName string) (*models.KubePod, error) {
+	if clusterManager == nil {
+		return nil, fmt.Errorf("kubernetes client not initialized")
+	}
+
+	clientset, err := clusterManager.GetClient(clusterID)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	pod, err := clientset.CoreV1().Pods(namespace).Get(ctx, podName, metav1.GetOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get pod: %v", err)
+	}
+
+	// Fetch pod metrics
+	contextName := extractContextName(clusterID)
+	metricsManager := GetMetricsManager()
+	podMetrics, _ := metricsManager.GetPodMetrics(contextName)
+
+	kubePod := models.KubePod{
+		Name:         pod.Name,
+		Namespace:    pod.Namespace,
+		Role:         getPodRole(pod),
+		IP:           pod.Status.PodIP,
+		Labels:       pod.Labels,
+		NodeName:     pod.Spec.NodeName,
+		CreatedAt:    pod.CreationTimestamp.Time,
+		RestartCount: getTotalRestartCount(pod),
+		Status:       getPodStatus(pod),
+	}
+
+	// Populate pod-level metrics if available
+	if podMetrics != nil {
+		podKey := fmt.Sprintf("%s/%s", pod.Namespace, pod.Name)
+		if metrics, exists := podMetrics[podKey]; exists {
+			kubePod.Metrics = metrics
+		}
+	}
+
+	// Get container-level metrics
+	var containerMetrics map[string]*models.ResourceMetrics
+	if metricsManager.IsMetricsAvailable(contextName) {
+		containerMetrics, _ = metricsManager.GetContainerMetrics(contextName, pod.Namespace, pod.Name)
+	}
+
+	// Add containers with status and metrics
+	for _, container := range pod.Spec.Containers {
+		containerStatus := getContainerStatus(pod, container.Name)
+		kubeContainer := models.KubeContainer{
+			Name:   container.Name,
+			Image:  container.Image,
+			Ready:  containerStatus.Ready,
+			Status: containerStatus.Status,
+		}
+
+		// Populate container metrics if available
+		if containerMetrics != nil {
+			if metrics, exists := containerMetrics[container.Name]; exists {
+				metrics.CPURequest = float64(container.Resources.Requests.Cpu().MilliValue())
+				metrics.MemoryRequest = container.Resources.Requests.Memory().Value()
+				metrics.CPULimit = float64(container.Resources.Limits.Cpu().MilliValue())
+				metrics.MemoryLimit = container.Resources.Limits.Memory().Value()
+				kubeContainer.Metrics = metrics
+			}
+		}
+
+		kubePod.Containers = append(kubePod.Containers, kubeContainer)
+	}
+
+	// Add volumes
+	for _, volume := range pod.Spec.Volumes {
+		volumeType := getVolumeType(&volume)
+		kubePod.Volumes = append(kubePod.Volumes, models.KubeVolume{
+			Name: volume.Name,
+			Type: volumeType,
+		})
+	}
+
+	return &kubePod, nil
+}
+
+// GetSingleDeployment returns a single deployment by namespace and name
+func GetSingleDeployment(clusterID, namespace, deploymentName string) (*models.KubeDeployment, error) {
+	if clusterManager == nil {
+		return nil, fmt.Errorf("kubernetes client not initialized")
+	}
+
+	clientset, err := clusterManager.GetClient(clusterID)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	deployment, err := clientset.AppsV1().Deployments(namespace).Get(ctx, deploymentName, metav1.GetOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get deployment: %v", err)
+	}
+
+	kubeDeployment := models.KubeDeployment{
+		Name:            deployment.Name,
+		Namespace:       deployment.Namespace,
+		Replicas:        *deployment.Spec.Replicas,
+		ReadyReplicas:   deployment.Status.ReadyReplicas,
+		Labels:          deployment.Labels,
+		Strategy:        string(deployment.Spec.Strategy.Type),
+		Selector:        fmt.Sprintf("%v", deployment.Spec.Selector.MatchLabels),
+		CreatedAt:       deployment.CreationTimestamp.Time,
+		Status:          getDeploymentStatus(deployment),
+	}
+
+	return &kubeDeployment, nil
 }
 
 // GetClusterServices returns services for a specific cluster

@@ -59,7 +59,7 @@ func (h *Handler) GetClusters(c *gin.Context) {
 }
 
 // applyClusterLimit limits the number of clusters based on license
-// Only ONLINE clusters count toward the limit; offline clusters are always included
+// Online clusters are shown first, then offline clusters, total respects the limit
 // Clusters are sorted alphabetically to ensure consistent ordering
 func (h *Handler) applyClusterLimit(clusters []models.KubeCluster) []models.KubeCluster {
 	if h.licenseService == nil {
@@ -92,15 +92,24 @@ func (h *Handler) applyClusterLimit(clusters []models.KubeCluster) []models.Kube
 		return offlineClusters[i].Name < offlineClusters[j].Name
 	})
 
-	// Apply limit only to online clusters (first N alphabetically)
-	if len(onlineClusters) > limit {
-		onlineClusters = onlineClusters[:limit]
+	// Build result: online first, then offline, up to the limit
+	result := make([]models.KubeCluster, 0, limit)
+
+	// Add online clusters first
+	for _, c := range onlineClusters {
+		if len(result) >= limit {
+			break
+		}
+		result = append(result, c)
 	}
 
-	// Return online clusters first, then offline clusters
-	result := make([]models.KubeCluster, 0, len(onlineClusters)+len(offlineClusters))
-	result = append(result, onlineClusters...)
-	result = append(result, offlineClusters...)
+	// Add offline clusters if there's room
+	for _, c := range offlineClusters {
+		if len(result) >= limit {
+			break
+		}
+		result = append(result, c)
+	}
 
 	return result
 }
@@ -290,6 +299,40 @@ func GetDeploymentPods(c *gin.Context) {
 	c.JSON(http.StatusOK, pods)
 }
 
+// GetSinglePod returns a single pod by namespace and name
+func GetSinglePod(c *gin.Context) {
+	clusterID := c.Param("id")
+	namespace := c.Param("namespace")
+	podName := c.Param("podName")
+
+	pod, err := kubernetes.GetSinglePod(clusterID, namespace, podName)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, pod)
+}
+
+// GetSingleDeployment returns a single deployment by namespace and name
+func GetSingleDeployment(c *gin.Context) {
+	clusterID := c.Param("id")
+	namespace := c.Param("namespace")
+	deploymentName := c.Param("deploymentName")
+
+	deployment, err := kubernetes.GetSingleDeployment(clusterID, namespace, deploymentName)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, deployment)
+}
+
 // GetPodEvents returns events for a specific pod
 func GetPodEvents(c *gin.Context) {
 	clusterID := c.Param("id")
@@ -396,9 +439,9 @@ func (h *Handler) GetClustersManagement(c *gin.Context) {
 	}
 
 	// Determine which clusters are actually displayed (same logic as GetClusters)
-	// First filter to only enabled clusters, then apply limit to online ones
+	// Online clusters first, then offline, up to the limit
 	displayedContexts := make(map[string]bool)
-	onlineDisplayedCount := 0
+	displayedCount := 0
 
 	// Separate enabled clusters into online and offline, sorted alphabetically for consistent ordering
 	var enabledOnline []string
@@ -418,17 +461,30 @@ func (h *Handler) GetClustersManagement(c *gin.Context) {
 	sort.Strings(enabledOnline)
 	sort.Strings(enabledOffline)
 
-	// Apply limit only to online clusters (first N alphabetically)
-	for i, name := range enabledOnline {
-		if limit < 0 || i < limit {
-			displayedContexts[name] = true
-			onlineDisplayedCount++
+	// Apply limit to total clusters (online first, then offline)
+	// Add online clusters first
+	for _, name := range enabledOnline {
+		if limit >= 0 && displayedCount >= limit {
+			break
 		}
+		displayedContexts[name] = true
+		displayedCount++
 	}
 
-	// Offline clusters are always displayed (don't count toward limit)
+	// Add offline clusters if there's room
 	for _, name := range enabledOffline {
+		if limit >= 0 && displayedCount >= limit {
+			break
+		}
 		displayedContexts[name] = true
+		displayedCount++
+	}
+
+	// Calculate over-limit count (total enabled - displayed)
+	totalEnabled := len(enabledOnline) + len(enabledOffline)
+	overLimitCount := totalEnabled - displayedCount
+	if overLimitCount < 0 {
+		overLimitCount = 0
 	}
 
 	// Build response with all clusters (using database ID for activate/deactivate)
@@ -451,10 +507,10 @@ func (h *Handler) GetClustersManagement(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"clusters":            response,
-		"limit":               limit,
-		"displayedCount":      onlineDisplayedCount,                    // Online clusters actually shown
-		"enabledOnlineCount":  len(enabledOnline),                      // Online clusters user wants enabled
-		"overLimitCount":      len(enabledOnline) - onlineDisplayedCount, // Enabled but not shown due to limit
+		"clusters":       response,
+		"limit":          limit,
+		"displayedCount": displayedCount,   // Total clusters actually shown
+		"enabledCount":   totalEnabled,     // Total clusters user wants enabled
+		"overLimitCount": overLimitCount,   // Enabled but not shown due to limit
 	})
 }

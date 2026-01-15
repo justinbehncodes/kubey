@@ -1,20 +1,22 @@
 import { CardItem, CloudProviderIcon } from '@/components/ui'
 import { MetricsDisplay } from '@/components/ui/MetricsDisplay'
 import type { KubeCluster } from '@/types/kube'
-import { Server, Box, Package, Layers, MapPin } from 'lucide-react'
+import { Server, Box, Package, Layers, MapPin, AlertCircle } from 'lucide-react'
 
 interface KubeClusterItemProps {
   cluster: KubeCluster
   isSelected?: boolean
   onSelect?: (id: string, selected: boolean) => void
   onClick?: (id: string) => void
+  issueCount?: number
 }
 
 export default function KubeClusterItem({
   cluster,
   isSelected = false,
   onSelect,
-  onClick
+  onClick,
+  issueCount
 }: KubeClusterItemProps) {
   // Use summary data if available, otherwise calculate from nodes/namespaces
   const totalPods = cluster.summary?.totalPods ?? cluster.nodes?.flatMap(n => n.pods || []).length ?? 0
@@ -45,6 +47,13 @@ export default function KubeClusterItem({
         }`}>
           {isOffline ? 'Offline' : hasUnhealthyResources ? 'Degraded' : 'Healthy'}
         </span>
+        {/* Issue count indicator */}
+        {issueCount !== undefined && issueCount > 0 && (
+          <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400">
+            <AlertCircle className="h-3 w-3" />
+            {issueCount} {issueCount === 1 ? 'issue' : 'issues'}
+          </span>
+        )}
       </div>
       {cluster.region && (
         <div className="flex items-center gap-1 text-xs text-muted-foreground">

@@ -15,6 +15,8 @@ interface KubeClusterListProps {
     lg?: number
     xl?: number
   }
+  /** Map of cluster ID to issue count for displaying on cards */
+  issueCounts?: Record<string, number>
 }
 
 const EMPTY_ARRAY: string[] = []
@@ -26,6 +28,7 @@ export default function KubeClusterList({
   onClusterClick,
   view = 'card',
   emptyMessage = "No clusters available",
+  issueCounts,
 }: KubeClusterListProps) {
   // Use stable empty array reference to prevent infinite re-renders
   const selection = selectedClusters ?? EMPTY_ARRAY
@@ -75,6 +78,7 @@ export default function KubeClusterList({
             isSelected={internalSelection.includes(cluster.id)}
             onSelect={onSelectionChange ? handleClusterSelect : undefined}
             onClick={onClusterClick}
+            issueCount={issueCounts?.[cluster.id]}
           />
         ))}
       </div>
@@ -91,6 +95,7 @@ export default function KubeClusterList({
             isSelected={internalSelection.includes(cluster.id)}
             onSelect={onSelectionChange ? handleClusterSelect : undefined}
             onClick={onClusterClick}
+            issueCount={issueCounts?.[cluster.id]}
           />
         ))}
       </div>

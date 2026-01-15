@@ -1,4 +1,4 @@
-import type { KubeCluster, KubePod, KubeEvent } from '@/types/kube'
+import type { KubeCluster, KubePod, KubeEvent, KubeDeployment } from '@/types/kube'
 
 // Use empty string since Vite proxy will handle the API calls
 const API_BASE_URL = import.meta.env.VITE_API_URL || ''
@@ -98,6 +98,22 @@ export const getDeploymentPods = (
 ): Promise<KubePod[]> =>
   fetchApi<KubePod[]>(`/api/clusters/${clusterId}/deployments/${namespace}/${deploymentName}/pods`)
 
+// Get a single pod by namespace and name
+export const getSinglePod = (
+  clusterId: string,
+  namespace: string,
+  podName: string
+): Promise<KubePod> =>
+  fetchApi<KubePod>(`/api/clusters/${clusterId}/pods/${namespace}/${podName}`)
+
+// Get a single deployment by namespace and name
+export const getSingleDeployment = (
+  clusterId: string,
+  namespace: string,
+  deploymentName: string
+): Promise<KubeDeployment> =>
+  fetchApi<KubeDeployment>(`/api/clusters/${clusterId}/deployments/${namespace}/${deploymentName}`)
+
 // Events response type
 export interface EventsResponse {
   events: KubeEvent[]
@@ -162,9 +178,9 @@ export interface ClusterManagementInfo {
 export interface ClustersManagementResponse {
   clusters: ClusterManagementInfo[]
   limit: number
-  displayedCount: number      // Online clusters actually shown
-  enabledOnlineCount: number  // Online clusters user wants enabled
-  overLimitCount: number      // Enabled but not shown due to limit
+  displayedCount: number   // Total clusters actually shown
+  enabledCount: number     // Total clusters user wants enabled
+  overLimitCount: number   // Enabled but not shown due to limit
 }
 
 // Get all clusters for management (no license limit applied)

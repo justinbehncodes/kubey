@@ -1,14 +1,34 @@
-import { Hexagon, Home, GitCompare } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Hexagon, Home, GitCompare, Lightbulb } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import ThemeToggle from '../../ui/ThemeToggle'
 import UserMenu from '../../ui/UserMenu'
 import { cn } from '@/lib/utils'
+import { getInsightsSummary } from '@/services/insights'
 
 export default function Header() {
   const location = useLocation()
+  const [issueCount, setIssueCount] = useState<number>(0)
+
+  // Fetch insights count for badge
+  useEffect(() => {
+    const fetchInsights = async () => {
+      try {
+        const summary = await getInsightsSummary()
+        setIssueCount(summary.totalIssues)
+      } catch {
+        // Silently fail - badge just won't show
+      }
+    }
+    fetchInsights()
+    // Refresh every 60 seconds
+    const interval = setInterval(fetchInsights, 60000)
+    return () => clearInterval(interval)
+  }, [])
 
   const navItems = [
     { path: '/home', label: 'Home', icon: Home },
+    { path: '/insights', label: 'Insights', icon: Lightbulb, badge: issueCount > 0 ? issueCount : undefined },
     { path: '/compare', label: 'Compare', icon: GitCompare }
   ]
 
@@ -41,6 +61,11 @@ export default function Header() {
                 >
                   <Icon className="h-4 w-4" />
                   {item.label}
+                  {item.badge !== undefined && (
+                    <span className="ml-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-xs font-semibold text-white">
+                      {item.badge > 99 ? '99+' : item.badge}
+                    </span>
+                  )}
                 </Link>
               )
             })}

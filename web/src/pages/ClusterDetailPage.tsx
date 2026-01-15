@@ -1,22 +1,29 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { ChevronLeft, ChevronDown, ChevronUp, RefreshCw, MapPin } from 'lucide-react'
 import { DefaultLayout } from '@/components/layout'
 import { DeploymentDetailModal } from '@/components/cluster/DeploymentDetailModal'
+import { PodDetailModal } from '@/components/cluster/PodDetailModal'
 import { MetricsDisplay } from '@/components/ui/MetricsDisplay'
 import { CloudProviderIcon } from '@/components/ui'
-import { getCluster } from '@/services'
+import { getCluster, getClusterPods } from '@/services'
 import { useAutoRefresh } from '@/hooks/useAutoRefresh'
-import type { KubeCluster, KubeDeployment } from '@/types/kube'
+import type { KubeCluster, KubeDeployment, KubePod } from '@/types/kube'
 import { cn } from '@/lib/utils'
 
 export function ClusterDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const [expandedNamespaces, setExpandedNamespaces] = useState<Set<string>>(new Set())
   const [hasInitialized, setHasInitialized] = useState(false)
+  const [hasProcessedDeepLink, setHasProcessedDeepLink] = useState(false)
   const [selectedDeployment, setSelectedDeployment] = useState<{
     deployment: KubeDeployment
+    namespace: string
+  } | null>(null)
+  const [selectedPod, setSelectedPod] = useState<{
+    pod: KubePod
     namespace: string
   } | null>(null)
 
@@ -45,6 +52,105 @@ export function ClusterDetailPage() {
       setHasInitialized(true)
     }
   }, [cluster, hasInitialized])
+
+  // Process deep link params (ns, deployment, pod)
+  // We store the params in state so they persist even if URL changes
+  const [deepLinkParams, setDeepLinkParams] = useState<{
+    ns: string | null
+    deployment: string | null
+    pod: string | null
+  } | null>(null)
+
+  // Capture URL params on mount (before they get cleared)
+  useEffect(() => {
+    if (deepLinkParams !== null) {
+      console.log('[DeepLink] Params already captured:', deepLinkParams)
+      return
+    }
+
+    const nsParam = searchParams.get('ns')
+    const deploymentParam = searchParams.get('deployment')
+    const podParam = searchParams.get('pod')
+
+    console.log('[DeepLink] Capturing URL params:', { nsParam, deploymentParam, podParam })
+
+    if (nsParam) {
+      setDeepLinkParams({
+        ns: nsParam,
+        deployment: deploymentParam,
+        pod: podParam,
+      })
+      // Clear URL immediately but keep params in state
+      setSearchParams({}, { replace: true })
+    } else {
+      setDeepLinkParams({ ns: null, deployment: null, pod: null })
+    }
+  }, [searchParams, setSearchParams, deepLinkParams])
+
+  // Process deep link once cluster data is available
+  useEffect(() => {
+    console.log('[DeepLink] Effect running:', {
+      hasCluster: !!cluster,
+      hasNamespaces: !!cluster?.namespaces,
+      hasProcessedDeepLink,
+      deepLinkParams
+    })
+
+    if (!cluster || !cluster.namespaces || hasProcessedDeepLink) return
+    // Wait for deepLinkParams to be captured (null means not yet captured)
+    if (deepLinkParams === null) return
+    // If captured but no ns param, mark as processed and exit
+    if (!deepLinkParams.ns) {
+      setHasProcessedDeepLink(true)
+      return
+    }
+
+    const { ns: nsParam, deployment: deploymentParam, pod: podParam } = deepLinkParams
+    console.log('[DeepLink] Processing:', { nsParam, deploymentParam, podParam, clusterId: id })
+
+    // Make sure the namespace is expanded
+    setExpandedNamespaces(prev => {
+      const next = new Set(prev)
+      next.add(nsParam)
+      return next
+    })
+
+    // If deployment param exists, find and select it
+    if (deploymentParam) {
+      const namespace = cluster.namespaces.find(n => n.name === nsParam)
+      const deployment = namespace?.deployments?.find(d => d.name === deploymentParam)
+      if (deployment) {
+        setSelectedDeployment({ deployment, namespace: nsParam })
+      }
+      setHasProcessedDeepLink(true)
+      return
+    }
+
+    // If pod param exists, fetch and display the pod
+    if (podParam && id) {
+      console.log('[DeepLink] Fetching pods for cluster:', id)
+      setHasProcessedDeepLink(true) // Mark as processed immediately to prevent re-runs
+      getClusterPods(id)
+        .then((data) => {
+          const pods = data as KubePod[]
+          console.log('[DeepLink] Got pods:', pods.length, 'searching for:', podParam, 'in ns:', nsParam)
+          const pod = pods.find(p => p.name === podParam && p.namespace === nsParam)
+          if (pod) {
+            console.log('[DeepLink] Found pod, opening modal')
+            setSelectedPod({ pod, namespace: nsParam })
+          } else {
+            console.warn(`[DeepLink] Pod not found: ${podParam} in namespace ${nsParam}`)
+            console.log('[DeepLink] Available pods in namespace:', pods.filter(p => p.namespace === nsParam).map(p => p.name))
+          }
+        })
+        .catch((err) => {
+          console.error('[DeepLink] Failed to fetch pods:', err)
+        })
+      return
+    }
+
+    setHasProcessedDeepLink(true)
+  }, [cluster, hasProcessedDeepLink, deepLinkParams, id])
 
   useEffect(() => {
     if (!id) {
@@ -319,6 +425,16 @@ export function ClusterDetailPage() {
           namespace={selectedDeployment.namespace}
           clusterId={id!}
           onClose={() => setSelectedDeployment(null)}
+        />
+      )}
+
+      {/* Pod Detail Modal */}
+      {selectedPod && (
+        <PodDetailModal
+          pod={selectedPod.pod}
+          namespace={selectedPod.namespace}
+          clusterId={id!}
+          onClose={() => setSelectedPod(null)}
         />
       )}
     </DefaultLayout>

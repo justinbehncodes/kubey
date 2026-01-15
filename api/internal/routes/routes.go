@@ -9,6 +9,7 @@ import (
 	authHandlers "kubey/api/internal/handlers/auth"
 	"kubey/api/internal/handlers/clusters"
 	"kubey/api/internal/handlers/comparison"
+	"kubey/api/internal/handlers/insights"
 	"kubey/api/internal/handlers/kubeconfig"
 	licenseHandlers "kubey/api/internal/handlers/license"
 	"kubey/api/internal/services/license"
@@ -97,6 +98,11 @@ func Setup(router *gin.Engine, cfg *config.ApiConfig, authService *auth.Service)
 			kubeconfigs.PUT("/:id/deactivate", kubeconfigHandler.Deactivate)
 		}
 
+		// Insights endpoint (aggregated health across active/licensed clusters)
+		insightsHandler := insights.NewHandler(licenseService)
+		api.GET("/insights", authMiddleware.OptionalAuth(), insightsHandler.GetSummary)
+		api.GET("/insights/stream", authMiddleware.OptionalAuth(), insightsHandler.StreamSummary)
+
 		// Cluster endpoints (protected with optional auth for now)
 		clusterHandler := clusters.NewHandler(licenseService)
 		clusterGroup := api.Group("/clusters")
@@ -113,6 +119,10 @@ func Setup(router *gin.Engine, cfg *config.ApiConfig, authService *auth.Service)
 
 			// Pod logs endpoint
 			clusterGroup.GET("/:id/pods/:namespace/:podName/logs", clusters.GetPodLogs)
+
+			// Single resource endpoints
+			clusterGroup.GET("/:id/pods/:namespace/:podName", clusters.GetSinglePod)
+			clusterGroup.GET("/:id/deployments/:namespace/:deploymentName", clusters.GetSingleDeployment)
 
 			// Deployment pods endpoint
 			clusterGroup.GET("/:id/deployments/:namespace/:deploymentName/pods", clusters.GetDeploymentPods)

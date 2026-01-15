@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { RefreshCw, AlertTriangle } from 'lucide-react'
 import { KubeClusterList } from "@/containers"
@@ -6,8 +6,9 @@ import { ViewToggle } from "@/components/ui"
 import { DefaultLayout } from "@/components/layout"
 import { useKeydownShortcut } from '@/hooks/useKeydownShortcut'
 import { useAutoRefresh } from '@/hooks/useAutoRefresh'
-import { getClusters, getClustersManagement } from '@/services'
+import { getClusters, getClustersManagement, getInsightsSummary } from '@/services'
 import type { KubeCluster } from '@/types/kube'
+import type { InsightsSummary } from '@/types/health'
 import { cn } from '@/lib/utils'
 
 export default function HomePage() {
@@ -29,6 +30,32 @@ export default function HomePage() {
     enabled: true,
     onlyWhenVisible: true,
   })
+
+  // Fetch insights for issue counts
+  const [insights, setInsights] = useState<InsightsSummary | null>(null)
+  useEffect(() => {
+    const fetchInsights = async () => {
+      try {
+        const data = await getInsightsSummary()
+        setInsights(data)
+      } catch {
+        // Silently fail - issue counts are optional
+      }
+    }
+    fetchInsights()
+    const interval = setInterval(fetchInsights, 30000)
+    return () => clearInterval(interval)
+  }, [])
+
+  // Create a map of cluster ID to issue count
+  const issueCounts = useMemo(() => {
+    if (!insights) return undefined
+    const counts: Record<string, number> = {}
+    for (const cluster of insights.clusters) {
+      counts[cluster.clusterId] = cluster.totalIssues
+    }
+    return counts
+  }, [insights])
 
   // Load cluster management info to show limit
   useEffect(() => {
@@ -141,6 +168,7 @@ export default function HomePage() {
             onClusterClick={handleClusterClick}
             view={view}
             emptyMessage="No clusters available"
+            issueCounts={issueCounts}
           />
         )}
       </div>

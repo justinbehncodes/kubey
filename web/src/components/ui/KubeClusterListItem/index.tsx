@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, AlertCircle } from 'lucide-react'
 import { MetricsDisplay } from '@/components/ui/MetricsDisplay'
 import type { KubeCluster } from '@/types/kube'
 
@@ -7,13 +7,15 @@ interface KubeClusterListItemProps {
   isSelected?: boolean
   onSelect?: (id: string, selected: boolean) => void
   onClick?: (id: string) => void
+  issueCount?: number
 }
 
 export default function KubeClusterListItem({
   cluster,
   isSelected = false,
   onSelect,
-  onClick
+  onClick,
+  issueCount
 }: KubeClusterListItemProps) {
   // Use summary data if available, otherwise calculate from nodes/namespaces
   const totalPods = cluster.summary?.totalPods ?? cluster.nodes?.flatMap(n => n.pods || []).length ?? 0
@@ -73,8 +75,14 @@ export default function KubeClusterListItem({
       )}
 
       {/* Cluster Name */}
-      <div className="flex-1 font-medium text-foreground truncate min-w-0">
-        {cluster.name}
+      <div className="flex-1 min-w-0 flex items-center gap-2">
+        <span className="font-medium text-foreground truncate">{cluster.name}</span>
+        {issueCount !== undefined && issueCount > 0 && (
+          <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 flex-shrink-0">
+            <AlertCircle className="h-3 w-3" />
+            {issueCount}
+          </span>
+        )}
       </div>
 
       {/* Metrics - Hidden on mobile, shown on larger screens */}

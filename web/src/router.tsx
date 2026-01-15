@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import App from './App'
 import HomePage from './pages/HomePage'
+import InsightsPage from './pages/InsightsPage'
 import { ComparisonPage } from './pages/ComparisonPage'
 import { ClusterDetailPage } from './pages/ClusterDetailPage'
 import NotFoundPage from './pages/NotFoundPage'
@@ -37,6 +38,10 @@ export const router = createBrowserRouter([
           {
             path: 'home',
             element: <HomePage />
+          },
+          {
+            path: 'insights',
+            element: <InsightsPage />
           },
           {
             path: 'cluster/:id',

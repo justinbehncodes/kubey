@@ -159,6 +159,10 @@ func main() {
 		router.Static("/assets", cfg.StaticPath+"/assets")
 		router.Static("/images", cfg.StaticPath+"/images")
 
+		// Serve favicon and other root-level static files
+		router.StaticFile("/kubey.svg", cfg.StaticPath+"/kubey.svg")
+		router.StaticFile("/vite.svg", cfg.StaticPath+"/vite.svg")
+
 		// SPA fallback - serve index.html for all non-API routes
 		router.NoRoute(func(c *gin.Context) {
 			// Don't serve index.html for API routes
