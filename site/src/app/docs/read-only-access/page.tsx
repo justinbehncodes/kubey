@@ -1,4 +1,5 @@
 import { CodeBlock } from '@/components/docs/CodeBlock'
+import { AnchorHeading } from '@/components/docs/AnchorHeading'
 
 export const metadata = {
   title: 'Read-Only Access',
@@ -12,7 +13,7 @@ export default function ReadOnlyAccessPage() {
         Set up secure, read-only access to your Kubernetes clusters for Kubey.
       </p>
 
-      <h2 className="mt-10 text-2xl font-bold">When Do You Need This?</h2>
+      <AnchorHeading id="when-do-you-need-this">When Do You Need This?</AnchorHeading>
 
       <div className="mt-6 space-y-4">
         <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-4">
@@ -43,7 +44,7 @@ export default function ReadOnlyAccessPage() {
         </div>
       </div>
 
-      <h2 className="mt-10 text-2xl font-bold">Why Read-Only Access?</h2>
+      <AnchorHeading id="why-read-only-access">Why Read-Only Access?</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         Kubey is a monitoring and visualization tool. It does not need write access to your clusters.
         Using read-only credentials provides several benefits:
@@ -63,7 +64,7 @@ export default function ReadOnlyAccessPage() {
         </li>
       </ul>
 
-      <h2 className="mt-10 text-2xl font-bold">Quick Setup Script</h2>
+      <AnchorHeading id="quick-setup-script">Quick Setup Script</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         We provide a script that automatically creates read-only ServiceAccounts across all your kubectl contexts.
         Download and run it to set up access for all clusters at once.
@@ -91,12 +92,12 @@ chmod +x setup-readonly-access.sh
         <li>A long-lived token for authentication</li>
       </ul>
 
-      <h2 className="mt-10 text-2xl font-bold">Manual Setup</h2>
+      <AnchorHeading id="manual-setup">Manual Setup</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         If you prefer to set up access manually, or want to customize the permissions, follow these steps for each cluster.
       </p>
 
-      <h3 className="mt-8 text-xl font-semibold">1. Create the Namespace and ServiceAccount</h3>
+      <h3 id="create-namespace-serviceaccount" className="mt-8 scroll-mt-20 text-xl font-semibold">1. Create the Namespace and ServiceAccount</h3>
       <CodeBlock language="yaml" title="kubey-reader-sa.yaml">
 {`apiVersion: v1
 kind: Namespace
@@ -110,7 +111,7 @@ metadata:
   namespace: kubey`}
       </CodeBlock>
 
-      <h3 className="mt-8 text-xl font-semibold">2. Create the Read-Only ClusterRole</h3>
+      <h3 id="create-clusterrole" className="mt-8 scroll-mt-20 text-xl font-semibold">2. Create the Read-Only ClusterRole</h3>
       <p className="mt-4 text-muted-foreground">
         This ClusterRole grants read-only access to the resources Kubey needs to display cluster information.
       </p>
@@ -167,7 +168,7 @@ rules:
     verbs: ["get", "list"]`}
       </CodeBlock>
 
-      <h3 className="mt-8 text-xl font-semibold">3. Bind the Role to the ServiceAccount</h3>
+      <h3 id="bind-role" className="mt-8 scroll-mt-20 text-xl font-semibold">3. Bind the Role to the ServiceAccount</h3>
       <CodeBlock language="yaml" title="kubey-reader-binding.yaml">
 {`apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -183,7 +184,7 @@ subjects:
     namespace: kubey`}
       </CodeBlock>
 
-      <h3 className="mt-8 text-xl font-semibold">4. Create a Long-Lived Token</h3>
+      <h3 id="create-token" className="mt-8 scroll-mt-20 text-xl font-semibold">4. Create a Long-Lived Token</h3>
       <p className="mt-4 text-muted-foreground">
         Kubernetes 1.24+ requires explicitly creating a token Secret for ServiceAccounts.
       </p>
@@ -198,7 +199,7 @@ metadata:
 type: kubernetes.io/service-account-token`}
       </CodeBlock>
 
-      <h3 className="mt-8 text-xl font-semibold">5. Apply the Configuration</h3>
+      <h3 id="apply-configuration" className="mt-8 scroll-mt-20 text-xl font-semibold">5. Apply the Configuration</h3>
       <CodeBlock language="bash">
 {`kubectl apply -f kubey-reader-sa.yaml
 kubectl apply -f kubey-reader-role.yaml
@@ -206,7 +207,7 @@ kubectl apply -f kubey-reader-binding.yaml
 kubectl apply -f kubey-reader-token.yaml`}
       </CodeBlock>
 
-      <h3 className="mt-8 text-xl font-semibold">6. Retrieve the Token and Cluster Info</h3>
+      <h3 id="retrieve-credentials" className="mt-8 scroll-mt-20 text-xl font-semibold">6. Retrieve the Token and Cluster Info</h3>
       <CodeBlock language="bash" title="Get credentials for Kubey">
 {`# Get the token
 TOKEN=$(kubectl get secret kubey-reader-token -n kubey -o jsonpath='{.data.token}' | base64 -d)
@@ -223,7 +224,7 @@ echo "Token: $TOKEN"
 echo "CA Cert (base64): $CA_CERT"`}
       </CodeBlock>
 
-      <h2 className="mt-10 text-2xl font-bold">Generate a Kubeconfig File</h2>
+      <AnchorHeading id="generate-kubeconfig">Generate a Kubeconfig File</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         To use the read-only credentials with Kubey, generate a kubeconfig file:
       </p>
@@ -252,7 +253,7 @@ kubectl config use-context kubey-reader@$CLUSTER_NAME \\
 echo "Kubeconfig saved to kubey-reader.kubeconfig"`}
       </CodeBlock>
 
-      <h2 className="mt-10 text-2xl font-bold">Verify the Setup</h2>
+      <AnchorHeading id="verify-the-setup">Verify the Setup</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         Test that the read-only credentials work correctly and cannot modify resources:
       </p>
@@ -268,27 +269,27 @@ kubectl --kubeconfig=kubey-reader.kubeconfig delete pod some-pod -n default
 # cannot delete resource "pods" in API group "" in the namespace "default"`}
       </CodeBlock>
 
-      <h2 className="mt-10 text-2xl font-bold">Cloud Provider Managed Clusters</h2>
+      <AnchorHeading id="cloud-provider-clusters">Cloud Provider Managed Clusters</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         For managed Kubernetes services, you can also use cloud IAM roles with read-only permissions.
       </p>
 
-      <h3 className="mt-8 text-xl font-semibold">Amazon EKS</h3>
+      <h3 id="amazon-eks" className="mt-8 scroll-mt-20 text-xl font-semibold">Amazon EKS</h3>
       <p className="mt-4 text-muted-foreground">
         Create an IAM role with the <code className="rounded bg-muted px-1 py-0.5 font-mono text-sm">AmazonEKSClusterPolicy</code> and map it to the <code className="rounded bg-muted px-1 py-0.5 font-mono text-sm">kubey-reader</code> ClusterRole using aws-auth ConfigMap.
       </p>
 
-      <h3 className="mt-8 text-xl font-semibold">Google GKE</h3>
+      <h3 id="google-gke" className="mt-8 scroll-mt-20 text-xl font-semibold">Google GKE</h3>
       <p className="mt-4 text-muted-foreground">
         Assign the <code className="rounded bg-muted px-1 py-0.5 font-mono text-sm">roles/container.viewer</code> IAM role for basic read access, or use the RBAC approach above for more granular control.
       </p>
 
-      <h3 className="mt-8 text-xl font-semibold">Azure AKS</h3>
+      <h3 id="azure-aks" className="mt-8 scroll-mt-20 text-xl font-semibold">Azure AKS</h3>
       <p className="mt-4 text-muted-foreground">
         Use Azure RBAC with the <code className="rounded bg-muted px-1 py-0.5 font-mono text-sm">Azure Kubernetes Service Cluster User Role</code> combined with Kubernetes RBAC for read-only access.
       </p>
 
-      <h2 className="mt-10 text-2xl font-bold">Best Practices</h2>
+      <AnchorHeading id="best-practices">Best Practices</AnchorHeading>
       <ul className="mt-4 list-disc space-y-2 pl-6 text-muted-foreground">
         <li>
           <strong>Use dedicated credentials:</strong> Create separate read-only credentials specifically for Kubey rather than reusing admin credentials

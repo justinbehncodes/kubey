@@ -1,4 +1,5 @@
 import { CodeBlock } from '@/components/docs/CodeBlock'
+import { AnchorHeading } from '@/components/docs/AnchorHeading'
 
 export const metadata = {
   title: 'Configuration',
@@ -12,7 +13,7 @@ export default function ConfigurationPage() {
         Configure Kubey using environment variables.
       </p>
 
-      <h2 className="mt-10 text-2xl font-bold">Environment Variables</h2>
+      <AnchorHeading id="environment-variables">Environment Variables</AnchorHeading>
 
       <div className="mt-6 overflow-x-auto">
         <table className="w-full border-collapse">
@@ -73,9 +74,9 @@ export default function ConfigurationPage() {
         </table>
       </div>
 
-      <h2 className="mt-10 text-2xl font-bold">Authentication Modes</h2>
+      <AnchorHeading id="authentication-modes">Authentication Modes</AnchorHeading>
 
-      <h3 className="mt-6 text-xl font-semibold">Single Mode</h3>
+      <h3 id="single-mode" className="mt-6 scroll-mt-20 text-xl font-semibold">Single Mode</h3>
       <p className="mt-2 text-muted-foreground">
         No authentication required. Anyone with network access can use Kubey. Best for local development or internal networks.
       </p>
@@ -84,7 +85,7 @@ export default function ConfigurationPage() {
 {`AUTH_MODE=single`}
       </CodeBlock>
 
-      <h3 className="mt-6 text-xl font-semibold">Shared Mode</h3>
+      <h3 id="shared-mode" className="mt-6 scroll-mt-20 text-xl font-semibold">Shared Mode</h3>
       <p className="mt-2 text-muted-foreground">
         Full multi-user support with OAuth. Requires PostgreSQL. Users authenticate and see clusters shared with them.
       </p>
@@ -97,7 +98,7 @@ GITHUB_CLIENT_ID=xxx
 GITHUB_CLIENT_SECRET=xxx`}
       </CodeBlock>
 
-      <h3 className="mt-6 text-xl font-semibold">Hybrid Mode</h3>
+      <h3 id="hybrid-mode" className="mt-6 scroll-mt-20 text-xl font-semibold">Hybrid Mode</h3>
       <p className="mt-2 text-muted-foreground">
         Like shared mode, but users can also see clusters from the mounted kubeconfig.
       </p>
@@ -106,9 +107,9 @@ GITHUB_CLIENT_SECRET=xxx`}
 {`AUTH_MODE=hybrid`}
       </CodeBlock>
 
-      <h2 className="mt-10 text-2xl font-bold">OAuth Configuration</h2>
+      <AnchorHeading id="oauth-configuration">OAuth Configuration</AnchorHeading>
 
-      <h3 className="mt-6 text-xl font-semibold">GitHub</h3>
+      <h3 id="oauth-github" className="mt-6 scroll-mt-20 text-xl font-semibold">GitHub</h3>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
@@ -130,7 +131,7 @@ GITHUB_CLIENT_SECRET=xxx`}
         </table>
       </div>
 
-      <h3 className="mt-6 text-xl font-semibold">Google</h3>
+      <h3 id="oauth-google" className="mt-6 scroll-mt-20 text-xl font-semibold">Google</h3>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
@@ -152,14 +153,14 @@ GITHUB_CLIENT_SECRET=xxx`}
         </table>
       </div>
 
-      <h2 className="mt-10 text-2xl font-bold">Licensing</h2>
+      <AnchorHeading id="licensing">Licensing</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         A license key is required to unlock Pro and Hosted features. After purchasing a subscription
         at <a href="/pricing" className="text-primary hover:underline">kubey.app/pricing</a>, you&apos;ll
         receive a license key via email.
       </p>
 
-      <h3 className="mt-6 text-xl font-semibold">Setting Your License Key</h3>
+      <h3 id="setting-license-key" className="mt-6 scroll-mt-20 text-xl font-semibold">Setting Your License Key</h3>
       <p className="mt-2 text-muted-foreground">
         Pass the license key as an environment variable when running Kubey:
       </p>
@@ -197,7 +198,7 @@ spec:
             name: kubey-license`}
       </CodeBlock>
 
-      <h3 className="mt-6 text-xl font-semibold">License Tiers</h3>
+      <h3 id="license-tiers" className="mt-6 scroll-mt-20 text-xl font-semibold">License Tiers</h3>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
@@ -237,7 +238,7 @@ spec:
         Your current license status can be viewed in the Admin Panel under Settings.
       </p>
 
-      <h2 className="mt-10 text-2xl font-bold">Admin Settings</h2>
+      <AnchorHeading id="admin-settings">Admin Settings</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         These settings can be configured through the Admin Panel UI:
       </p>
@@ -248,7 +249,7 @@ spec:
         <li><strong>Cluster Sharing</strong> — Share clusters between users</li>
       </ul>
 
-      <h2 className="mt-10 text-2xl font-bold">Example Configuration</h2>
+      <AnchorHeading id="example-configuration">Example Configuration</AnchorHeading>
 
       <CodeBlock language="bash" title=".env">
 {`# Server
