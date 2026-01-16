@@ -12,7 +12,7 @@ export default function InstallationPage() {
         Multiple ways to deploy Kubey depending on your environment.
       </p>
 
-      <h2 className="mt-10 text-2xl font-bold">Docker</h2>
+      <h2 id="docker" className="mt-10 scroll-mt-20 text-2xl font-bold">Docker</h2>
       <p className="mt-4 text-muted-foreground">
         The simplest deployment method. Perfect for local development or single-server deployments.
         Pull from{' '}
@@ -36,7 +36,7 @@ docker run -d \\
   jboocodes/kubey`}
       </CodeBlock>
 
-      <h2 className="mt-10 text-2xl font-bold">Docker Compose</h2>
+      <h2 id="docker-compose" className="mt-10 scroll-mt-20 text-2xl font-bold">Docker Compose</h2>
       <p className="mt-4 text-muted-foreground">
         Recommended for production deployments. Includes PostgreSQL for user data persistence.
       </p>
@@ -82,7 +82,7 @@ volumes:
 {`docker compose up -d`}
       </CodeBlock>
 
-      <h2 className="mt-10 text-2xl font-bold">Kubernetes</h2>
+      <h2 id="kubernetes" className="mt-10 scroll-mt-20 text-2xl font-bold">Kubernetes</h2>
       <p className="mt-4 text-muted-foreground">
         Deploy Kubey directly to your Kubernetes cluster. It will automatically discover the cluster it&apos;s running in.
       </p>
@@ -176,24 +176,40 @@ subjects:
 kubectl apply -f kubey-deployment.yaml`}
       </CodeBlock>
 
-      <h2 className="mt-10 text-2xl font-bold">Helm Chart</h2>
+      <h2 id="helm-chart" className="mt-10 scroll-mt-20 text-2xl font-bold">Helm Chart</h2>
       <p className="mt-4 text-muted-foreground">
-        The easiest way to deploy Kubey to Kubernetes with customizable values.
+        The easiest way to deploy Kubey to Kubernetes with customizable values. The chart is published to GitHub Container Registry as an OCI artifact.
       </p>
 
       <CodeBlock language="bash" title="Install with Helm">
-{`helm repo add kubey https://charts.kubey.app
-helm repo update
-
-helm install kubey jboocodes/kubey \\
+{`# Install from OCI registry (no helm repo add needed)
+helm install kubey oci://ghcr.io/justinbehncodes/charts/kubey \\
+  --version 1.0.0 \\
   --namespace kubey \\
   --create-namespace \\
-  --set auth.mode=shared \\
-  --set auth.github.clientId=YOUR_CLIENT_ID \\
-  --set auth.github.clientSecret=YOUR_CLIENT_SECRET`}
+  --set secrets.encryptionKey="$(openssl rand -base64 32)" \\
+  --set secrets.jwtSecret="$(openssl rand -base64 32)" \\
+  --set authMode=single`}
       </CodeBlock>
 
-      <h2 className="mt-10 text-2xl font-bold">Monitoring Multiple Clusters</h2>
+      <p className="mt-4 text-muted-foreground">
+        For multi-user mode with OAuth:
+      </p>
+
+      <CodeBlock language="bash" title="Multi-user mode with GitHub OAuth">
+{`helm install kubey oci://ghcr.io/justinbehncodes/charts/kubey \\
+  --version 1.0.0 \\
+  --namespace kubey \\
+  --create-namespace \\
+  --set secrets.encryptionKey="$(openssl rand -base64 32)" \\
+  --set secrets.jwtSecret="$(openssl rand -base64 32)" \\
+  --set authMode=multi \\
+  --set oauth.github.clientId=YOUR_CLIENT_ID \\
+  --set oauth.github.clientSecret=YOUR_CLIENT_SECRET \\
+  --set oauth.callbackUrl=https://kubey.example.com`}
+      </CodeBlock>
+
+      <h2 id="multiple-clusters" className="mt-10 scroll-mt-20 text-2xl font-bold">Monitoring Multiple Clusters</h2>
       <p className="mt-4 text-muted-foreground">
         To monitor multiple clusters from a single Kubey instance, ensure your kubeconfig contains all the clusters you want to monitor:
       </p>

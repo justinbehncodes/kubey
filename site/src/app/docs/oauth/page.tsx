@@ -1,4 +1,5 @@
 import { CodeBlock } from '@/components/docs/CodeBlock'
+import { AnchorHeading } from '@/components/docs/AnchorHeading'
 
 export const metadata = {
   title: 'OAuth Setup',
@@ -12,9 +13,9 @@ export default function OAuthPage() {
         Configure GitHub and Google OAuth for team authentication.
       </p>
 
-      <h2 className="mt-10 text-2xl font-bold">GitHub OAuth</h2>
+      <AnchorHeading id="github-oauth">GitHub OAuth</AnchorHeading>
 
-      <h3 className="mt-6 text-xl font-semibold">Step 1: Create a GitHub OAuth App</h3>
+      <h3 id="github-step-1" className="mt-6 scroll-mt-20 text-xl font-semibold">Step 1: Create a GitHub OAuth App</h3>
       <ol className="mt-4 list-inside list-decimal space-y-3 text-muted-foreground">
         <li>Go to <strong>GitHub Settings → Developer settings → OAuth Apps</strong></li>
         <li>Click <strong>&quot;New OAuth App&quot;</strong></li>
@@ -31,7 +32,7 @@ export default function OAuthPage() {
         <li>Click <strong>&quot;Generate a new client secret&quot;</strong> and copy it</li>
       </ol>
 
-      <h3 className="mt-6 text-xl font-semibold">Step 2: Configure Kubey</h3>
+      <h3 id="github-step-2" className="mt-6 scroll-mt-20 text-xl font-semibold">Step 2: Configure Kubey</h3>
       <p className="mt-4 text-muted-foreground">
         Add the credentials to your environment:
       </p>
@@ -47,9 +48,9 @@ GITHUB_CLIENT_SECRET=your_client_secret_here`}
         </p>
       </div>
 
-      <h2 className="mt-10 text-2xl font-bold">Google OAuth</h2>
+      <AnchorHeading id="google-oauth">Google OAuth</AnchorHeading>
 
-      <h3 className="mt-6 text-xl font-semibold">Step 1: Create Google OAuth Credentials</h3>
+      <h3 id="google-step-1" className="mt-6 scroll-mt-20 text-xl font-semibold">Step 1: Create Google OAuth Credentials</h3>
       <ol className="mt-4 list-inside list-decimal space-y-3 text-muted-foreground">
         <li>Go to the <strong>Google Cloud Console</strong></li>
         <li>Create a new project or select an existing one</li>
@@ -75,14 +76,14 @@ GITHUB_CLIENT_SECRET=your_client_secret_here`}
         <li>Click <strong>&quot;Create&quot;</strong> and copy the Client ID and Client Secret</li>
       </ol>
 
-      <h3 className="mt-6 text-xl font-semibold">Step 2: Configure Kubey</h3>
+      <h3 id="google-step-2" className="mt-6 scroll-mt-20 text-xl font-semibold">Step 2: Configure Kubey</h3>
 
       <CodeBlock language="bash">
 {`GOOGLE_CLIENT_ID=your_client_id_here.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=your_client_secret_here`}
       </CodeBlock>
 
-      <h2 className="mt-10 text-2xl font-bold">Complete Configuration Example</h2>
+      <AnchorHeading id="complete-example">Complete Configuration Example</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         Here&apos;s a complete example with both providers configured:
       </p>
@@ -107,7 +108,7 @@ GOOGLE_CLIENT_ID=xxxxxxxxxxxx-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleuserco
 GOOGLE_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxxxxxxxxxxxxx`}
       </CodeBlock>
 
-      <h2 className="mt-10 text-2xl font-bold">Domain Restrictions</h2>
+      <AnchorHeading id="domain-restrictions">Domain Restrictions</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         You can restrict sign-ups to specific email domains through the Admin Panel:
       </p>
@@ -124,7 +125,7 @@ GOOGLE_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxxxxxxxxxxxxx`}
         </p>
       </div>
 
-      <h2 className="mt-10 text-2xl font-bold">First-Time Setup</h2>
+      <AnchorHeading id="first-time-setup">First-Time Setup</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         When you first deploy Kubey with <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-sm">AUTH_MODE=shared</code>, you&apos;ll see a setup page to create the first admin user. This user will have full access to manage other users and settings.
       </p>
