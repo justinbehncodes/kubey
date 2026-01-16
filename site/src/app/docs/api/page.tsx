@@ -1,4 +1,5 @@
 import { CodeBlock } from '@/components/docs/CodeBlock'
+import { AnchorHeading } from '@/components/docs/AnchorHeading'
 
 export const metadata = {
   title: 'API Reference',
@@ -12,16 +13,16 @@ export default function ApiPage() {
         Kubey exposes a REST API for programmatic access to cluster data.
       </p>
 
-      <h2 className="mt-10 text-2xl font-bold">Authentication</h2>
+      <AnchorHeading id="authentication">Authentication</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         In <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-sm">single</code> mode, no authentication is required.
         In <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-sm">shared</code> or <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-sm">hybrid</code> mode,
         requests must include cookies from an authenticated session.
       </p>
 
-      <h2 className="mt-10 text-2xl font-bold">Endpoints</h2>
+      <AnchorHeading id="endpoints">Endpoints</AnchorHeading>
 
-      <h3 className="mt-8 text-xl font-semibold">Health Check</h3>
+      <h3 id="health-check" className="mt-8 scroll-mt-20 text-xl font-semibold">Health Check</h3>
       <div className="mt-4 rounded-lg border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <span className="rounded bg-green-500/10 px-2 py-1 font-mono text-sm font-medium text-green-500">GET</span>
@@ -40,7 +41,7 @@ export default function ApiPage() {
 }`}
       </CodeBlock>
 
-      <h3 className="mt-8 text-xl font-semibold">List Clusters</h3>
+      <h3 id="list-clusters" className="mt-8 scroll-mt-20 text-xl font-semibold">List Clusters</h3>
       <div className="mt-4 rounded-lg border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <span className="rounded bg-green-500/10 px-2 py-1 font-mono text-sm font-medium text-green-500">GET</span>
@@ -62,7 +63,7 @@ export default function ApiPage() {
 }`}
       </CodeBlock>
 
-      <h3 className="mt-8 text-xl font-semibold">Get Cluster</h3>
+      <h3 id="get-cluster" className="mt-8 scroll-mt-20 text-xl font-semibold">Get Cluster</h3>
       <div className="mt-4 rounded-lg border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <span className="rounded bg-green-500/10 px-2 py-1 font-mono text-sm font-medium text-green-500">GET</span>
@@ -71,7 +72,7 @@ export default function ApiPage() {
         <p className="mt-2 text-sm text-muted-foreground">Returns details for a specific cluster.</p>
       </div>
 
-      <h3 className="mt-8 text-xl font-semibold">Get Cluster Nodes</h3>
+      <h3 id="get-cluster-nodes" className="mt-8 scroll-mt-20 text-xl font-semibold">Get Cluster Nodes</h3>
       <div className="mt-4 rounded-lg border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <span className="rounded bg-green-500/10 px-2 py-1 font-mono text-sm font-medium text-green-500">GET</span>
@@ -95,7 +96,7 @@ export default function ApiPage() {
 }`}
       </CodeBlock>
 
-      <h3 className="mt-8 text-xl font-semibold">Get Cluster Pods</h3>
+      <h3 id="get-cluster-pods" className="mt-8 scroll-mt-20 text-xl font-semibold">Get Cluster Pods</h3>
       <div className="mt-4 rounded-lg border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <span className="rounded bg-green-500/10 px-2 py-1 font-mono text-sm font-medium text-green-500">GET</span>
@@ -110,7 +111,7 @@ export default function ApiPage() {
         </div>
       </div>
 
-      <h3 className="mt-8 text-xl font-semibold">Get Cluster Deployments</h3>
+      <h3 id="get-cluster-deployments" className="mt-8 scroll-mt-20 text-xl font-semibold">Get Cluster Deployments</h3>
       <div className="mt-4 rounded-lg border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <span className="rounded bg-green-500/10 px-2 py-1 font-mono text-sm font-medium text-green-500">GET</span>
@@ -119,7 +120,7 @@ export default function ApiPage() {
         <p className="mt-2 text-sm text-muted-foreground">Returns all deployments in the cluster.</p>
       </div>
 
-      <h3 className="mt-8 text-xl font-semibold">Get Cluster Services</h3>
+      <h3 id="get-cluster-services" className="mt-8 scroll-mt-20 text-xl font-semibold">Get Cluster Services</h3>
       <div className="mt-4 rounded-lg border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <span className="rounded bg-green-500/10 px-2 py-1 font-mono text-sm font-medium text-green-500">GET</span>
@@ -128,7 +129,7 @@ export default function ApiPage() {
         <p className="mt-2 text-sm text-muted-foreground">Returns all services in the cluster.</p>
       </div>
 
-      <h3 className="mt-8 text-xl font-semibold">Get Cluster Namespaces</h3>
+      <h3 id="get-cluster-namespaces" className="mt-8 scroll-mt-20 text-xl font-semibold">Get Cluster Namespaces</h3>
       <div className="mt-4 rounded-lg border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <span className="rounded bg-green-500/10 px-2 py-1 font-mono text-sm font-medium text-green-500">GET</span>
@@ -137,7 +138,7 @@ export default function ApiPage() {
         <p className="mt-2 text-sm text-muted-foreground">Returns all namespaces in the cluster.</p>
       </div>
 
-      <h3 className="mt-8 text-xl font-semibold">Get Pod Logs</h3>
+      <h3 id="get-pod-logs" className="mt-8 scroll-mt-20 text-xl font-semibold">Get Pod Logs</h3>
       <div className="mt-4 rounded-lg border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <span className="rounded bg-green-500/10 px-2 py-1 font-mono text-sm font-medium text-green-500">GET</span>
@@ -154,7 +155,7 @@ export default function ApiPage() {
         </div>
       </div>
 
-      <h3 className="mt-8 text-xl font-semibold">Compare Deployments</h3>
+      <h3 id="compare-deployments" className="mt-8 scroll-mt-20 text-xl font-semibold">Compare Deployments</h3>
       <div className="mt-4 rounded-lg border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <span className="rounded bg-green-500/10 px-2 py-1 font-mono text-sm font-medium text-green-500">GET</span>
@@ -174,7 +175,7 @@ export default function ApiPage() {
 {`curl "http://localhost:8080/api/compare/deployments?clusters=production,staging"`}
       </CodeBlock>
 
-      <h2 className="mt-10 text-2xl font-bold">Error Responses</h2>
+      <AnchorHeading id="error-responses">Error Responses</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         All endpoints return standard HTTP status codes:
       </p>

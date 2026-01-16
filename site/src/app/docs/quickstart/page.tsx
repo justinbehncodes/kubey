@@ -1,4 +1,5 @@
 import { CodeBlock } from '@/components/docs/CodeBlock'
+import { AnchorHeading } from '@/components/docs/AnchorHeading'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 
@@ -14,13 +15,13 @@ export default function QuickstartPage() {
         Get Kubey up and running in under 30 seconds.
       </p>
 
-      <h2 className="mt-10 text-2xl font-bold">Prerequisites</h2>
+      <AnchorHeading id="prerequisites">Prerequisites</AnchorHeading>
       <ul className="mt-4 list-inside list-disc space-y-2 text-muted-foreground">
         <li>Docker installed on your machine</li>
         <li>A kubeconfig file with access to your Kubernetes clusters (usually at <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-sm">~/.kube/config</code>)</li>
       </ul>
 
-      <h2 className="mt-10 text-2xl font-bold">Run with Docker</h2>
+      <AnchorHeading id="run-with-docker">Run with Docker</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         The fastest way to get started is with a single Docker command. The official image is available on{' '}
         <a
@@ -35,7 +36,7 @@ export default function QuickstartPage() {
       </p>
 
       <CodeBlock language="bash" title="Terminal">
-{`docker pull jboocodes/kubeydocker \\  
+{`docker pull jboocodes/kubeydocker \\
 docker run -d \\
   --name kubey \\
   -p 8080:8080 \\
@@ -52,7 +53,7 @@ docker run -d \\
         <li>Mounts your kubeconfig as read-only</li>
       </ul>
 
-      <h2 className="mt-10 text-2xl font-bold">Access the Dashboard</h2>
+      <AnchorHeading id="access-the-dashboard">Access the Dashboard</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         Open your browser and go to:
       </p>
@@ -65,7 +66,7 @@ docker run -d \\
         That&apos;s it! Your clusters will be automatically detected from your kubeconfig file.
       </p>
 
-      <h2 className="mt-10 text-2xl font-bold">What&apos;s Next?</h2>
+      <AnchorHeading id="whats-next">What&apos;s Next?</AnchorHeading>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Link
           href="/docs/installation"
