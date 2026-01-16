@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { CodeBlock } from '@/components/docs/CodeBlock'
+import { AnchorHeading } from '@/components/docs/AnchorHeading'
 
 export const metadata = {
   title: 'Network Security',
@@ -13,7 +14,7 @@ export default function NetworkSecurityPage() {
         Best practices for securing your Kubey deployment based on your network environment.
       </p>
 
-      <h2 className="mt-10 text-2xl font-bold">Deployment Scenarios</h2>
+      <AnchorHeading id="deployment-scenarios">Deployment Scenarios</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         How you secure Kubey depends on where and how you deploy it. Choose the scenario that matches your setup.
       </p>
@@ -76,7 +77,7 @@ export default function NetworkSecurityPage() {
         </div>
       </div>
 
-      <h2 className="mt-10 text-2xl font-bold">Recommended: Internal Network Deployment</h2>
+      <AnchorHeading id="internal-network-deployment">Recommended: Internal Network Deployment</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         For most organizations, we recommend deploying Kubey on an internal network that requires VPN access.
         This provides a strong security boundary while keeping configuration simple.
@@ -90,7 +91,7 @@ export default function NetworkSecurityPage() {
         </p>
       </div>
 
-      <h3 className="mt-8 text-xl font-semibold">Kubernetes Network Policies</h3>
+      <h3 id="kubernetes-network-policies" className="mt-8 scroll-mt-20 text-xl font-semibold">Kubernetes Network Policies</h3>
       <p className="mt-4 text-muted-foreground">
         If running Kubey inside your Kubernetes cluster, use NetworkPolicies to restrict its network access.
       </p>
@@ -135,12 +136,12 @@ spec:
           port: 6443`}
       </CodeBlock>
 
-      <h2 className="mt-10 text-2xl font-bold">If You Must Expose Publicly</h2>
+      <AnchorHeading id="expose-publicly">If You Must Expose Publicly</AnchorHeading>
       <p className="mt-4 text-muted-foreground">
         If your use case requires public internet access, take these additional precautions:
       </p>
 
-      <h3 className="mt-8 text-xl font-semibold">1. Use a Reverse Proxy</h3>
+      <h3 id="use-reverse-proxy" className="mt-8 scroll-mt-20 text-xl font-semibold">1. Use a Reverse Proxy</h3>
       <p className="mt-4 text-muted-foreground">
         Place Kubey behind a reverse proxy like nginx, Traefik, or Cloudflare for:
       </p>
@@ -151,7 +152,7 @@ spec:
         <li>Web Application Firewall (WAF) rules</li>
       </ul>
 
-      <h3 className="mt-8 text-xl font-semibold">2. Enable All Authentication Features</h3>
+      <h3 id="enable-authentication" className="mt-8 scroll-mt-20 text-xl font-semibold">2. Enable All Authentication Features</h3>
       <CodeBlock language="bash" title="Recommended environment variables">
 {`# Require OAuth login
 AUTH_MODE=shared
@@ -166,7 +167,7 @@ INVITE_ONLY=true
 JWT_SECRET=$(openssl rand -base64 32)`}
       </CodeBlock>
 
-      <h3 className="mt-8 text-xl font-semibold">3. Monitor and Audit</h3>
+      <h3 id="monitor-and-audit" className="mt-8 scroll-mt-20 text-xl font-semibold">3. Monitor and Audit</h3>
       <ul className="mt-4 list-disc space-y-2 pl-6 text-muted-foreground">
         <li>Enable access logging in your reverse proxy</li>
         <li>Set up alerts for failed login attempts</li>
@@ -174,7 +175,7 @@ JWT_SECRET=$(openssl rand -base64 32)`}
         <li>Enable Kubernetes audit logging to track API access</li>
       </ul>
 
-      <h2 className="mt-10 text-2xl font-bold">Security Checklist</h2>
+      <AnchorHeading id="security-checklist">Security Checklist</AnchorHeading>
       <div className="mt-6 rounded-lg border p-6">
         <p className="font-semibold">Before going live, verify:</p>
         <ul className="mt-4 space-y-2 text-sm">
