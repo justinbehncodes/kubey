@@ -1,0 +1,92 @@
+# =============================================================================
+# Kubernetes Deploy Targets — include from your project Makefile
+# =============================================================================
+# Required variables (set before including this file):
+#   APP_NAME   — app identifier (used for image name, k8s labels, etc.)
+#   APP_PORT   — container port the app listens on
+#
+# Optional variables:
+#   REGISTRY   — registry hostname (default: localhost:5000)
+#   IMAGE_TAG  — image tag (default: latest)
+#   NAMESPACE  — k8s namespace (default: apps)
+#   DOMAIN     — base domain for ingress (default: example.com)
+#   SUBDOMAIN  — ingress subdomain (default: APP_NAME)
+#   STORAGE    — PVC size (default: 2Gi, set to "none" to skip PVC)
+#   KUBECONFIG — path to kubeconfig (default: ~/.kube/config)
+#
+# Usage in your Makefile:
+#   APP_NAME := kubey
+#   APP_PORT := 8080
+#   include deploy/Makefile.k8s
+#
+# Cluster-specific values (registry, domain, kubeconfig path) belong in an
+# untracked deploy/k8s.local.mk, which is included automatically if present:
+#
+#   REGISTRY := registry.internal.example
+#   DOMAIN   := internal.example
+# =============================================================================
+
+-include deploy/k8s.local.mk
+
+REGISTRY   ?= localhost:5000
+IMAGE_TAG  ?= latest
+NAMESPACE  ?= apps
+DOMAIN     ?= example.com
+SUBDOMAIN  ?= $(APP_NAME)
+STORAGE    ?= 2Gi
+KUBECONFIG ?= ~/.kube/config
+
+IMAGE       = $(REGISTRY)/$(APP_NAME):$(IMAGE_TAG)
+HOST        = $(SUBDOMAIN).$(DOMAIN)
+DEPLOY_DIR  = deploy/k8s
+
+# --- Build & Push -----------------------------------------------------------
+
+k8s-build: ## Build Docker image for the local registry
+	docker build -t $(IMAGE) .
+
+k8s-push: ## Push image to local registry
+	docker push $(IMAGE)
+
+k8s-build-push: k8s-build k8s-push ## Build and push in one step
+
+# --- Deploy -----------------------------------------------------------------
+
+k8s-deploy: k8s-build-push k8s-apply ## Build, push, and deploy to k8s
+
+k8s-apply: ## Apply k8s manifests (without building)
+	@echo "Deploying $(APP_NAME) to $(NAMESPACE)..."
+	APP_NAME=$(APP_NAME) IMAGE=$(IMAGE) NAMESPACE=$(NAMESPACE) \
+	APP_PORT=$(APP_PORT) HOST=$(HOST) DOMAIN=$(DOMAIN) STORAGE=$(STORAGE) \
+	envsubst < $(DEPLOY_DIR)/deployment.yaml | kubectl --kubeconfig $(KUBECONFIG) apply -f -
+	@echo "Deployed $(APP_NAME) — https://$(HOST)"
+
+k8s-restart: ## Rolling restart (pulls latest image)
+	kubectl --kubeconfig $(KUBECONFIG) -n $(NAMESPACE) rollout restart deployment/$(APP_NAME)
+
+k8s-rollback: ## Rollback to previous revision
+	kubectl --kubeconfig $(KUBECONFIG) -n $(NAMESPACE) rollout undo deployment/$(APP_NAME)
+
+# --- Status & Logs ----------------------------------------------------------
+
+k8s-status: ## Show pods, service, and ingress for this app
+	@kubectl --kubeconfig $(KUBECONFIG) -n $(NAMESPACE) get pods -l app=$(APP_NAME)
+	@kubectl --kubeconfig $(KUBECONFIG) -n $(NAMESPACE) get svc $(APP_NAME)
+	@kubectl --kubeconfig $(KUBECONFIG) -n $(NAMESPACE) get ingress $(APP_NAME)
+
+k8s-logs: ## Tail logs from the app pod
+	kubectl --kubeconfig $(KUBECONFIG) -n $(NAMESPACE) logs -l app=$(APP_NAME) -f --tail=100
+
+k8s-shell: ## Shell into the running pod
+	kubectl --kubeconfig $(KUBECONFIG) -n $(NAMESPACE) exec -it deployment/$(APP_NAME) -- sh
+
+# --- Teardown ---------------------------------------------------------------
+
+k8s-delete: ## Delete all k8s resources for this app
+	kubectl --kubeconfig $(KUBECONFIG) delete -f $(DEPLOY_DIR)/deployment.yaml || true
+
+# --- Registry auth (run once per machine) -----------------------------------
+
+k8s-login: ## Docker login to the container registry
+	@echo "Login to $(REGISTRY)"
+	docker login $(REGISTRY)

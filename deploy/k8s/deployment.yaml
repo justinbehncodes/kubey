@@ -1,0 +1,251 @@
+# =============================================================================
+# Kubey Kubernetes manifest — substitute with envsubst
+# Variables: APP_NAME, IMAGE, NAMESPACE, APP_PORT, HOST, DOMAIN, STORAGE
+# =============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${NAMESPACE}
+---
+# --- ServiceAccount -----------------------------------------------------------
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ${APP_NAME}
+  namespace: ${NAMESPACE}
+  labels:
+    app: ${APP_NAME}
+---
+# --- ClusterRole (read-only K8s access) --------------------------------------
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ${APP_NAME}-cluster-reader
+  labels:
+    app: ${APP_NAME}
+rules:
+  # Core resources
+  - apiGroups: [""]
+    resources:
+      - nodes
+      - pods
+      - services
+      - namespaces
+      - events
+    verbs: ["get", "list", "watch"]
+  # Apps resources
+  - apiGroups: ["apps"]
+    resources:
+      - deployments
+      - replicasets
+      - statefulsets
+      - daemonsets
+    verbs: ["get", "list", "watch"]
+  # Networking resources
+  - apiGroups: ["networking.k8s.io"]
+    resources:
+      - ingresses
+    verbs: ["get", "list", "watch"]
+  # Metrics (requires metrics-server)
+  - apiGroups: ["metrics.k8s.io"]
+    resources:
+      - pods
+      - nodes
+    verbs: ["get", "list"]
+---
+# --- ClusterRoleBinding ------------------------------------------------------
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ${APP_NAME}-cluster-reader
+  labels:
+    app: ${APP_NAME}
+subjects:
+  - kind: ServiceAccount
+    name: ${APP_NAME}
+    namespace: ${NAMESPACE}
+roleRef:
+  kind: ClusterRole
+  name: ${APP_NAME}-cluster-reader
+  apiGroup: rbac.authorization.k8s.io
+---
+# --- ConfigMap ----------------------------------------------------------------
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ${APP_NAME}-config
+  namespace: ${NAMESPACE}
+  labels:
+    app: ${APP_NAME}
+data:
+  ENVIRONMENT: "production"
+  HOST: "0.0.0.0"
+  PORT: "${APP_PORT}"
+  AUTH_MODE: "single"
+  DATABASE_PATH: "/data/kubey.db"
+  STATIC_PATH: "/app/static"
+  ENABLE_IN_CLUSTER: "true"
+---
+# --- Secret (placeholder — replace values before applying) --------------------
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ${APP_NAME}-secrets
+  namespace: ${NAMESPACE}
+  labels:
+    app: ${APP_NAME}
+type: Opaque
+stringData:
+  # Required: Generate with: openssl rand -base64 32
+  ENCRYPTION_KEY: "REPLACE_WITH_ENCRYPTION_KEY"
+  JWT_SECRET: "REPLACE_WITH_JWT_SECRET"
+---
+# --- PersistentVolumeClaim ----------------------------------------------------
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ${APP_NAME}-data
+  namespace: ${NAMESPACE}
+  labels:
+    app: ${APP_NAME}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: ${STORAGE}
+---
+# --- Deployment ---------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${APP_NAME}
+  namespace: ${NAMESPACE}
+  labels:
+    app: ${APP_NAME}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ${APP_NAME}
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: ${APP_NAME}
+    spec:
+      serviceAccountName: ${APP_NAME}
+      imagePullSecrets:
+        - name: local-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: ${APP_NAME}
+          image: ${IMAGE}
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: ${APP_PORT}
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: ${APP_NAME}-config
+            - secretRef:
+                name: ${APP_NAME}-secrets
+          env:
+            - name: KUBECONFIG
+              value: /etc/kubey/kubeconfig/config
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: kubeconfig
+              mountPath: /etc/kubey/kubeconfig
+              readOnly: true
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ${APP_NAME}-data
+        - name: kubeconfig
+          secret:
+            secretName: ${APP_NAME}-kubeconfig
+---
+# --- Service ------------------------------------------------------------------
+apiVersion: v1
+kind: Service
+metadata:
+  name: ${APP_NAME}
+  namespace: ${NAMESPACE}
+  labels:
+    app: ${APP_NAME}
+spec:
+  selector:
+    app: ${APP_NAME}
+  ports:
+    - port: ${APP_PORT}
+      targetPort: ${APP_PORT}
+---
+# --- Ingress ------------------------------------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ${APP_NAME}
+  namespace: ${NAMESPACE}
+  labels:
+    app: ${APP_NAME}
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "Kubey"
+    gethomepage.dev/description: "Kubernetes dashboard"
+    gethomepage.dev/group: "Projects"
+    gethomepage.dev/icon: "kubernetes-dashboard.png"
+    gethomepage.dev/pod-selector: ""
+spec:
+  tls:
+    - hosts:
+        - ${HOST}
+      secretName: ${APP_NAME}-tls
+  rules:
+    - host: ${HOST}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ${APP_NAME}
+                port:
+                  number: ${APP_PORT}

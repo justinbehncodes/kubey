@@ -2,6 +2,13 @@
 #  Top‑level Makefile – API (Go) + Web (React/TS) using bun
 # ────────────────────────────────────────────────────────────────────────
 
+# ==== K8S DEPLOY VARIABLES =======================================
+APP_NAME := kubey
+APP_PORT := 8080
+STORAGE  := 1Gi
+
+include deploy/Makefile.k8s
+
 # ==== VARIABLES ==================================================
 GO      ?= go
 GOFLAGS ?=

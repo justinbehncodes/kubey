@@ -1,5 +1,8 @@
 todo_local.md
 env/*.env
+
+# Cluster-specific deploy overrides (registry hostnames, domains, kubeconfig)
+deploy/k8s.local.mk
 api/kubey-server.exe
 api/main.exe
 **.*.exe
